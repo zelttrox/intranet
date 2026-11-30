@@ -1,0 +1,47 @@
+<%
+/*
+  Liens externes affichés sur le Desktop.
+  Pour ajouter un site : ajouter une ligne dans "links" ci-dessous.
+  "logo" = fichier SVG monochrome dans static/images/logos/
+  (icônes : https://simpleicons.org)
+*/
+const links = [
+  { label: "Proxmox", href: "https://88.164.249.238:55000/", logo: "proxmox.svg" },
+  { label: "Freebox OS", href: "https://vf80go0u.fbxos.fr:59218/", logo: "freebox.svg" },
+  { label: "Google Cloud", href: "https://console.cloud.google.com/", logo: "googlecloud.svg" },
+  { label: "Cloud", href: "https://mega.nz/fm/rf4X2abA", logo: "mega.svg" },
+  { label: "Notion", href: "https://app.notion.com/p/Ynov-B3-4137260ac5138024a4eaddc4113753fe", logo: "notion.svg" },
+]
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: "Desktop" }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "desktop" }) %>
+
+    <main class="main">
+      <header class="page-header">
+        <h1 class="page-title">Desktop</h1>
+        <p class="page-sub">Your apps and favourite websites, all in one place.</p>
+      </header>
+
+      <ul class="tiles" role="list">
+        <% links.forEach(function (link) { %>
+          <li>
+            <a class="tile" href="<%= link.href %>" target="_blank" rel="noopener noreferrer">
+              <span class="tile-logo" style="--logo: url('/images/logos/<%= link.logo %>')" aria-hidden="true"></span>
+              <span class="tile-label"><%= link.label %></span>
+              <svg class="tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17L17 7M9 7h8v8"/>
+              </svg>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </main>
+  </div>
+</body>
+</html>

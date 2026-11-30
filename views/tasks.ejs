@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: "Tasks" }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "tasks" }) %>
+
+    <main class="main">
+      <header class="page-header">
+        <h1 class="page-title">Tasks</h1>
+        <p class="page-sub">What needs to get done.</p>
+      </header>
+
+      <section class="empty">
+        <p>Nothing here yet.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
