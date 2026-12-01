@@ -8,8 +8,8 @@
   --line: #262335;
   --accent: #e4ddff;
   --accent-soft: rgba(228, 221, 255, 0.08);
-  --grad-from: #463a91;
-  --grad-to: #be95be;
+  --grad-from: #513ecb;
+  --grad-to: #db72db;
   --gradient: linear-gradient(135deg, var(--grad-from), var(--grad-to));
   --focus: #e4ddff;
 
@@ -441,6 +441,18 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
 .dropzone-text small { display: block; margin-top: 4px; font-size: 12px; }
 .dropzone-preview { width: 88px; height: 88px; object-fit: cover; border-radius: var(--r-md); }
 .dropzone [hidden] { display: none; }
+.dropzone-remove {
+  align-self: flex-start;
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ff8a9a;
+  cursor: pointer;
+}
+.dropzone-remove:hover { color: #ffb3bd; text-decoration: underline; }
+.dropzone-remove[hidden] { display: none; }
 
 /* ===== Projet : page de détail ===== */
 .back-link {
@@ -465,14 +477,22 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
 .project-header-text { flex: 1; min-width: 0; }
 .project-header .page-title { overflow-wrap: anywhere; }
 .project-desc { margin: 12px 0 0; color: var(--ink-soft); white-space: pre-wrap; max-width: 70ch; }
+.project-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
 .project-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; flex-shrink: 0; }
 .project-link svg { width: 16px; height: 16px; }
 
 /* Fil de suivi (chat) */
+.project-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+  max-width: 1280px;
+}
 .chat {
   display: flex;
   flex-direction: column;
-  max-width: 900px;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -546,25 +566,301 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
 .chat-delete:hover { color: #ff8a9a; background: rgba(255, 138, 154, 0.12); }
 .chat-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.chat-images { display: grid; gap: 6px; margin-top: 8px; max-width: 480px; }
+.chat-images-1 { grid-template-columns: 1fr; }
+.chat-images-2 { grid-template-columns: 1fr 1fr; }
+.chat-images a { display: block; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); }
+.chat-images img { display: block; width: 100%; max-height: 360px; object-fit: cover; background: var(--surface); }
+.chat-images-2 img { aspect-ratio: 1; }
+.chat-images a:hover img { filter: brightness(1.1); }
+
 .chat-compose {
   display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-items: flex-end;
   padding: 16px 20px;
   border-top: 1px solid var(--line);
+  transition: background-color 0.15s ease;
 }
-.chat-input { flex: 1; }
+.chat-compose.is-dragging { background: var(--accent-soft); }
+.chat-compose-row { display: flex; gap: 10px; align-items: flex-end; }
+.chat-input { flex: 1; min-width: 0; }
+.chat-attach { position: relative; align-self: flex-end; margin-bottom: 4px; }
+.chat-attach input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.chat-attach:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.chat-attachments { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-attachments[hidden] { display: none; }
+.chat-attachment { position: relative; }
+.chat-attachment img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+}
+.chat-attachment-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.chat-attachment-remove:hover { background: #3a1f28; color: #ffb3bd; }
 .chat-send { display: inline-flex; align-items: center; gap: 8px; }
 .chat-send svg { width: 16px; height: 16px; }
 
+/* Bouton icône carré (fermer, joindre...) */
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.icon-btn:hover { color: var(--ink); background: var(--surface-hover); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+/* ===== Tâches ===== */
+.progress {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.progress-lg { height: 10px; }
+.progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--gradient);
+  transition: width 0.3s ease;
+}
+
+.task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  max-width: 1280px;
+}
+.task-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.task-grid .task-item { background: var(--surface); padding: 18px 20px; }
+.task-item:hover { border-color: var(--grad-to); background: var(--surface-hover); }
+.task-item-head { display: flex; align-items: flex-start; gap: 8px; }
+.task-item-title { font-weight: 500; overflow-wrap: anywhere; }
+.task-item-check { display: none; width: 18px; height: 18px; margin-top: 3px; flex-shrink: 0; color: var(--grad-to); }
+.task-item.is-complete .task-item-check { display: block; }
+.task-item.is-complete .task-item-title { color: var(--ink-soft); text-decoration: line-through; }
+.task-item-project {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+.task-item-count { font-size: 12px; color: var(--ink-soft); }
+.task-item.is-simple .progress,
+.task-item.is-simple .task-item-count { display: none; }
+
+.task-complete {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  cursor: pointer;
+}
+.task-complete:hover { border-color: var(--grad-to); }
+.task-complete[hidden] { display: none; }
+.task-complete input { width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0; accent-color: var(--grad-to); cursor: pointer; }
+.task-complete span { font-weight: 500; }
+.task-complete small { display: block; font-size: 12px; font-weight: 300; color: var(--ink-soft); }
+.field[hidden] { display: none; }
+
+.task-add { display: flex; gap: 10px; max-width: 760px; margin-bottom: 24px; }
+.task-add-title { flex: 1; min-width: 0; }
+
+/* Onglets Active / Archived */
+.filter-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--r-sm);
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.filter-tab:hover { color: var(--ink); background: var(--surface-hover); }
+.filter-tab.is-active { color: var(--ink); background: var(--accent-soft); }
+.filter-count { font-size: 12px; color: var(--ink-soft); }
+
+.archived-badge {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.project-archive-form { margin: 0; }
+.project-actions .btn-danger { margin-right: 0; }
+
+/* Panneau des tâches d'un projet */
+.task-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.task-panel-list { padding: 16px; max-height: 60vh; overflow-y: auto; }
+.task-panel-empty { margin: 0; padding: 24px 16px; color: var(--ink-soft); text-align: center; font-size: var(--fs-sm); }
+.task-panel-archived { border-top: 1px solid var(--line); }
+.task-panel-archived summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.task-panel-archived summary:hover { color: var(--ink); }
+.task-panel-archived .task-panel-list { padding-top: 0; }
+.task-panel-add { display: flex; gap: 8px; padding: 16px; border-top: 1px solid var(--line); }
+.task-panel-add .field-input { flex: 1; min-width: 0; }
+.task-panel-add .btn { display: grid; place-items: center; padding: 0 12px; }
+.task-panel-add svg { width: 18px; height: 18px; }
+
+/* Fenêtre d'une tâche */
+.task-dialog-head { display: flex; align-items: flex-start; gap: 8px; }
+.task-title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+.task-title-input:hover { border-color: var(--line); }
+.task-title-input:focus { border-color: var(--grad-from); background: var(--bg); outline: none; }
+.task-progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.task-progress-text { font-size: var(--fs-sm); color: var(--ink-soft); }
+
+.milestones {
+  list-style: none;
+  margin: -8px 0 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.milestones:empty { display: none; }
+.milestone {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--r-sm);
+}
+.milestone:hover { background: var(--surface-hover); }
+.milestone-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.milestone-label input {
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--grad-to);
+  cursor: pointer;
+}
+.milestone.is-done .milestone-label span { color: var(--ink-soft); text-decoration: line-through; }
+.milestone-delete { width: 30px; height: 30px; opacity: 0; }
+.milestone-delete svg { width: 14px; height: 14px; }
+.milestone:hover .milestone-delete,
+.milestone-delete:focus-visible { opacity: 1; }
+.milestone-delete:hover { color: #ff8a9a; background: rgba(255, 138, 154, 0.12); }
+.milestone-add { display: flex; gap: 8px; }
+.milestone-add .field-input { flex: 1; min-width: 0; }
+
 @media (max-width: 1100px) {
   .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-body { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .projects { grid-template-columns: 1fr; }
   .project-header { flex-wrap: wrap; }
-  .chat-compose { flex-direction: column; align-items: stretch; }
-  .chat-delete { opacity: 1; }
+  .chat-compose-row { flex-wrap: wrap; }
+  .chat-input { flex-basis: calc(100% - 46px); }
+  .chat-send { margin-left: auto; }
+  .chat-delete, .milestone-delete { opacity: 1; }
+  .task-add { flex-wrap: wrap; }
+  .task-add-title { flex-basis: 100%; }
 }
 
 /* ===== Mobile ===== */
@@ -581,7 +877,6 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
     border-bottom: 1px solid var(--line);
     position: sticky; top: 0; z-index: 10;
   }
-  .brand-mobile .brand-logo { width: 36px; height: 36px; font-size: var(--fs-base); }
   .sidebar {
     position: fixed;
     bottom: 0; left: 0; right: 0;

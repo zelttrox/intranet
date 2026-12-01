@@ -13,6 +13,13 @@
         <p class="page-sub">Personal and work projects.</p>
       </header>
 
+      <%- include("components/filter-tabs", { base: "/projects", filter, counts }) %>
+
+      <% if (filter === "archived" && projects.length === 0) { %>
+        <section class="empty">
+          <p>No archived projects. Archive a project from its page to put it here.</p>
+        </section>
+      <% } else { %>
       <ul class="projects" role="list">
         <% projects.forEach(function (project) { %>
           <li>
@@ -35,6 +42,7 @@
             </a>
           </li>
         <% }) %>
+        <% if (filter === "active") { %>
         <li>
           <button type="button" class="project-card project-add" id="project-add-open" aria-haspopup="dialog">
             <svg class="tile-add-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -43,94 +51,15 @@
             <span class="tile-label">New project</span>
           </button>
         </li>
+        <% } %>
       </ul>
+      <% } %>
     </main>
   </div>
 
-  <dialog class="modal" id="project-dialog" aria-labelledby="project-dialog-title">
-    <form class="modal-form" method="post" action="/projects" enctype="multipart/form-data">
-      <h2 class="modal-title" id="project-dialog-title">New project</h2>
-
-      <label class="field">
-        <span class="field-label">Name</span>
-        <input class="field-input" type="text" name="name" required maxlength="80" placeholder="My project" autocomplete="off">
-      </label>
-
-      <div class="field">
-        <span class="field-label" id="logo-label">Logo <span class="field-optional">(optional)</span></span>
-        <label class="dropzone" id="dropzone" aria-labelledby="logo-label">
-          <input type="file" name="logo" id="logo-input" accept="image/png,image/jpeg,image/webp,image/gif">
-          <img class="dropzone-preview" id="logo-preview" alt="" hidden>
-          <span class="dropzone-text" id="dropzone-text">
-            <strong>Drop an image here</strong> or click to browse
-            <small>PNG, JPEG, WebP or GIF · 2 MB max</small>
-          </span>
-        </label>
-      </div>
-
-      <label class="field">
-        <span class="field-label">Description <span class="field-optional">(optional)</span></span>
-        <textarea class="field-input" name="description" rows="3" maxlength="2000" placeholder="What is this project about?"></textarea>
-      </label>
-
-      <label class="field">
-        <span class="field-label">Link <span class="field-optional">(optional)</span></span>
-        <input class="field-input" type="url" name="link" pattern="https?://.+" placeholder="https://github.com/me/my-project" autocomplete="off">
-      </label>
-
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" id="project-cancel">Cancel</button>
-        <button type="submit" class="btn btn-primary">Create</button>
-      </div>
-    </form>
-  </dialog>
-
+  <%- include("components/project-form", { project: null }) %>
   <script>
-    const dialog = document.getElementById("project-dialog")
-    const form = dialog.querySelector("form")
-    const dropzone = document.getElementById("dropzone")
-    const input = document.getElementById("logo-input")
-    const preview = document.getElementById("logo-preview")
-    const dropText = document.getElementById("dropzone-text")
-    const MAX_SIZE = 2 * 1024 * 1024
-    const TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
-
-    function showPreview() {
-      const file = input.files[0]
-      if (preview.src) URL.revokeObjectURL(preview.src)
-      if (file && (!TYPES.includes(file.type) || file.size > MAX_SIZE)) {
-        alert("Please choose a PNG, JPEG, WebP or GIF image of 2 MB or less.")
-        input.value = ""
-      }
-      const valid = input.files[0]
-      preview.hidden = !valid
-      dropText.hidden = !!valid
-      if (valid) preview.src = URL.createObjectURL(valid)
-      else preview.removeAttribute("src")
-    }
-
-    input.addEventListener("change", showPreview)
-    dropzone.addEventListener("dragover", function (event) {
-      event.preventDefault()
-      dropzone.classList.add("is-dragging")
-    })
-    dropzone.addEventListener("dragleave", function () { dropzone.classList.remove("is-dragging") })
-    dropzone.addEventListener("drop", function (event) {
-      event.preventDefault()
-      dropzone.classList.remove("is-dragging")
-      if (event.dataTransfer.files.length) {
-        input.files = event.dataTransfer.files
-        showPreview()
-      }
-    })
-
-    document.getElementById("project-add-open").addEventListener("click", function () {
-      form.reset()
-      showPreview()
-      dialog.showModal()
-    })
-    document.getElementById("project-cancel").addEventListener("click", function () { dialog.close() })
-    dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close() })
+    document.getElementById("project-add-open")?.addEventListener("click", openProjectDialog)
   </script>
 </body>
 </html>

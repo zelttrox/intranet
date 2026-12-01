@@ -1,0 +1,18 @@
+<%
+/*
+  Onglets Active / Archived d'une liste (filtre passé dans l'adresse : ?filter=archived).
+      include("components/filter-tabs", { base: "/tasks", filter, counts: { active: 3, archived: 1 } })
+*/
+const tabs = [
+  { id: "active", label: "Active", href: base },
+  { id: "archived", label: "Archived", href: `${base}?filter=archived` },
+]
+%>
+<nav class="filter-tabs" aria-label="Filter">
+  <% tabs.forEach(function (tab) { %>
+    <a class="filter-tab<%= filter === tab.id ? " is-active" : "" %>" href="<%= tab.href %>"<%- filter === tab.id ? ' aria-current="page"' : "" %>>
+      <%= tab.label %>
+      <span class="filter-count"><%= counts[tab.id] %></span>
+    </a>
+  <% }) %>
+</nav>

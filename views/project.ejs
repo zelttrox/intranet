@@ -18,22 +18,54 @@
       <header class="project-header">
         <%- include("components/project-logo", { project, size: "lg" }) %>
         <div class="project-header-text">
-          <h1 class="page-title"><%= project.name %></h1>
+          <h1 class="page-title">
+            <%= project.name %>
+            <% if (project.archived_at) { %><span class="archived-badge">Archived</span><% } %>
+          </h1>
           <% if (project.description) { %>
             <p class="project-desc"><%= project.description %></p>
           <% } %>
         </div>
-        <% if (project.link) { %>
-          <a class="btn btn-ghost project-link" href="<%= project.link %>" target="_blank" rel="noopener noreferrer">
-            Open link
+        <div class="project-actions">
+          <form method="post" action="/projects/<%= project.slug %>/archive" class="project-archive-form">
+            <input type="hidden" name="archived" value="<%= project.archived_at ? "0" : "1" %>">
+            <button type="submit" class="btn btn-ghost project-link">
+              <%= project.archived_at ? "Unarchive" : "Archive" %>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>
+              </svg>
+            </button>
+          </form>
+          <% if (project.archived_at) { %>
+            <form method="post" action="/projects/<%= project.slug %>/delete" class="project-archive-form" id="project-delete-form">
+              <button type="submit" class="btn btn-danger project-link">
+                Delete
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                </svg>
+              </button>
+            </form>
+          <% } %>
+          <button type="button" class="btn btn-ghost project-link" id="project-edit-open" aria-haspopup="dialog">
+            Edit
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 17L17 7M9 7h8v8"/>
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/>
             </svg>
-          </a>
-        <% } %>
+          </button>
+          <% if (project.link) { %>
+            <a class="btn btn-ghost project-link" href="<%= project.link %>" target="_blank" rel="noopener noreferrer">
+              Open link
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17L17 7M9 7h8v8"/>
+              </svg>
+            </a>
+          <% } %>
+        </div>
       </header>
 
-      <section class="chat" aria-labelledby="updates-title">
+      <div class="project-body">
+      <section class="chat" id="chat" aria-labelledby="updates-title">
         <h2 class="chat-title" id="updates-title">
           Updates
           <span class="chat-count"><%= updates.length %></span>
@@ -57,40 +89,190 @@
                     </button>
                   </form>
                 </div>
-                <p class="chat-text"><%= update.message %></p>
+                <% if (update.message) { %>
+                  <p class="chat-text"><%= update.message %></p>
+                <% } %>
+                <% if (update.images.length) { %>
+                  <div class="chat-images chat-images-<%= Math.min(update.images.length, 2) %>">
+                    <% update.images.forEach(function (image) { %>
+                      <a href="/uploads/updates/<%= image %>" target="_blank" rel="noopener">
+                        <img src="/uploads/updates/<%= image %>" alt="Picture attached to this update" loading="lazy">
+                      </a>
+                    <% }) %>
+                  </div>
+                <% } %>
               </div>
             </li>
           <% }) %>
         </ol>
 
-        <form class="chat-compose" method="post" action="/projects/<%= project.slug %>/updates">
-          <label class="visually-hidden" for="chat-input">New update</label>
-          <textarea class="field-input chat-input" id="chat-input" name="message" rows="3" required maxlength="5000"
-                    placeholder="Write an update… (Ctrl + Enter to send)"></textarea>
-          <button type="submit" class="btn btn-primary chat-send">
-            Send
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>
+        <form class="chat-compose" id="chat-compose" method="post" action="/projects/<%= project.slug %>/updates" enctype="multipart/form-data">
+          <ul class="chat-attachments" id="chat-attachments" role="list" hidden></ul>
+          <div class="chat-compose-row">
+            <label class="icon-btn chat-attach" title="Attach pictures">
+              <input type="file" name="images" id="chat-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+              <span class="visually-hidden">Attach pictures</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+              </svg>
+            </label>
+            <label class="visually-hidden" for="chat-input">New update</label>
+            <textarea class="field-input chat-input" id="chat-input" name="message" rows="3" maxlength="5000"
+                      placeholder="Write an update… Paste or drop pictures here. (Ctrl + Enter to send)"></textarea>
+            <button type="submit" class="btn btn-primary chat-send">
+              Send
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="task-panel" aria-labelledby="tasks-title">
+        <h2 class="chat-title" id="tasks-title">
+          Tasks
+          <span class="chat-count"><%= activeTasks.length %></span>
+        </h2>
+        <% if (activeTasks.length === 0) { %>
+          <p class="task-panel-empty">No active tasks for this project.</p>
+        <% } else { %>
+          <ul class="task-list task-panel-list" role="list">
+            <% activeTasks.forEach(function (task) { %>
+              <%- include("components/task-item", { task, showProject: false }) %>
+            <% }) %>
+          </ul>
+        <% } %>
+        <% if (archivedTasks.length > 0) { %>
+          <details class="task-panel-archived">
+            <summary>Archived <span class="chat-count"><%= archivedTasks.length %></span></summary>
+            <ul class="task-list task-panel-list" role="list">
+              <% archivedTasks.forEach(function (task) { %>
+                <%- include("components/task-item", { task, showProject: false }) %>
+              <% }) %>
+            </ul>
+          </details>
+        <% } %>
+        <form class="task-panel-add" method="post" action="/tasks">
+          <input type="hidden" name="from" value="project">
+          <input type="hidden" name="project_id" value="<%= project.id %>">
+          <label class="visually-hidden" for="task-panel-input">New task</label>
+          <input class="field-input" id="task-panel-input" type="text" name="title" required maxlength="120" placeholder="New task…" autocomplete="off">
+          <button type="submit" class="btn btn-ghost" aria-label="Add task" title="Add task">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
             </svg>
           </button>
         </form>
-      </section>
+      </aside>
+      </div>
     </main>
   </div>
 
+  <%- include("components/project-form", { project }) %>
+  <%- include("components/task-dialog", { projects }) %>
+
   <script>
+    document.getElementById("project-edit-open").addEventListener("click", openProjectDialog)
+    document.getElementById("project-delete-form")?.addEventListener("submit", function (event) {
+      const message = "Delete this project for good? Its updates and pictures will be deleted too. " +
+                      "Its tasks are kept and moved to \"No project\"."
+      if (!confirm(message)) event.preventDefault()
+    })
+
     // Affiche toujours le message le plus récent (en bas du fil).
     const thread = document.getElementById("chat-thread")
     thread.scrollTop = thread.scrollHeight
+    // Les images chargent après coup : on reste en bas une fois qu'elles ont leur taille.
+    thread.querySelectorAll("img").forEach(function (image) {
+      image.addEventListener("load", function () { thread.scrollTop = thread.scrollHeight })
+    })
 
-    const input = document.getElementById("chat-input")
-    input.addEventListener("keydown", function (event) {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    const chatForm = document.getElementById("chat-compose")
+    const chatInput = document.getElementById("chat-input")
+    const chatFiles = document.getElementById("chat-files")
+    const attachmentList = document.getElementById("chat-attachments")
+    const MAX_IMAGES = 4
+    const MAX_IMAGE_SIZE = 10 * 1024 * 1024
+    const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
+
+    // Les images choisies sont gardées ici ; le champ fichier est resynchronisé à chaque changement.
+    let pictures = []
+
+    function addPictures(files) {
+      const images = Array.from(files).filter(function (file) { return file.type.startsWith("image/") })
+      const valid = images.filter(function (file) { return IMAGE_TYPES.includes(file.type) && file.size <= MAX_IMAGE_SIZE })
+      if (valid.length < images.length) alert("Pictures must be PNG, JPEG, WebP or GIF images of 10 MB or less.")
+      if (pictures.length + valid.length > MAX_IMAGES) alert(`You can attach up to ${MAX_IMAGES} pictures per update.`)
+      pictures = pictures.concat(valid).slice(0, MAX_IMAGES)
+      renderPictures()
+    }
+
+    function renderPictures() {
+      const transfer = new DataTransfer()
+      pictures.forEach(function (file) { transfer.items.add(file) })
+      chatFiles.files = transfer.files
+
+      attachmentList.querySelectorAll("img").forEach(function (image) { URL.revokeObjectURL(image.src) })
+      attachmentList.replaceChildren(...pictures.map(function (file, index) {
+        const item = document.createElement("li")
+        item.className = "chat-attachment"
+        const image = document.createElement("img")
+        image.src = URL.createObjectURL(file)
+        image.alt = file.name
+        const remove = document.createElement("button")
+        remove.type = "button"
+        remove.className = "chat-attachment-remove"
+        remove.setAttribute("aria-label", "Remove " + file.name)
+        remove.textContent = "×"
+        remove.addEventListener("click", function () {
+          pictures.splice(index, 1)
+          renderPictures()
+        })
+        item.append(image, remove)
+        return item
+      }))
+      attachmentList.hidden = pictures.length === 0
+    }
+
+    chatFiles.addEventListener("change", function () {
+      const chosen = Array.from(chatFiles.files)
+      chatFiles.value = ""
+      addPictures(chosen)
+    })
+    chatInput.addEventListener("paste", function (event) {
+      const files = Array.from(event.clipboardData.files)
+      if (files.length) {
         event.preventDefault()
-        input.form.requestSubmit()
+        addPictures(files)
       }
     })
-    if (location.hash === "#latest") input.focus()
+    chatForm.addEventListener("dragover", function (event) {
+      event.preventDefault()
+      chatForm.classList.add("is-dragging")
+    })
+    chatForm.addEventListener("dragleave", function (event) {
+      if (!chatForm.contains(event.relatedTarget)) chatForm.classList.remove("is-dragging")
+    })
+    chatForm.addEventListener("drop", function (event) {
+      event.preventDefault()
+      chatForm.classList.remove("is-dragging")
+      addPictures(event.dataTransfer.files)
+    })
+
+    chatForm.addEventListener("submit", function (event) {
+      if (!chatInput.value.trim() && pictures.length === 0) {
+        event.preventDefault()
+        chatInput.focus()
+      }
+    })
+    chatInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault()
+        chatForm.requestSubmit()
+      }
+    })
+    if (location.hash === "#latest") chatInput.focus()
 
     document.querySelectorAll(".chat-delete-form").forEach(function (form) {
       form.addEventListener("submit", function (event) {

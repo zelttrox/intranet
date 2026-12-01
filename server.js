@@ -16,6 +16,7 @@ server.use("/uploads", express.static("data/uploads", {
   setHeaders: function (response) { response.set("X-Content-Type-Options", "nosniff") },
 }));
 server.use(express.urlencoded({ extended: false }));
+server.use(express.json());
 
 server.use("/", desktop_route)
 server.use("/tasks", tasks_route)

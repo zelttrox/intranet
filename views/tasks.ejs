@@ -10,13 +10,41 @@
     <main class="main">
       <header class="page-header">
         <h1 class="page-title">Tasks</h1>
-        <p class="page-sub">What needs to get done.</p>
+        <p class="page-sub">What needs to get done. Click a task to see its milestones.</p>
       </header>
 
-      <section class="empty">
-        <p>Nothing here yet.</p>
-      </section>
+      <%- include("components/filter-tabs", { base: "/tasks", filter, counts }) %>
+
+      <% if (filter === "active") { %>
+      <form class="task-add" method="post" action="/tasks">
+        <input type="hidden" name="from" value="tasks">
+        <label class="visually-hidden" for="task-add-title">New task</label>
+        <input class="field-input task-add-title" id="task-add-title" type="text" name="title" required maxlength="120" placeholder="New task…" autocomplete="off">
+        <label class="visually-hidden" for="task-add-project">Project</label>
+        <select class="field-input" id="task-add-project" name="project_id">
+          <option value="">No project</option>
+          <% projects.forEach(function (project) { %>
+            <option value="<%= project.id %>"><%= project.name %><%= project.archived_at ? " (archived)" : "" %></option>
+          <% }) %>
+        </select>
+        <button type="submit" class="btn btn-primary">Add task</button>
+      </form>
+      <% } %>
+
+      <% if (tasks.length === 0) { %>
+        <section class="empty">
+          <p><%= filter === "archived" ? "No archived tasks. Tasks are archived once they are done (or all their milestones are)." : "Nothing to do. Add a task above." %></p>
+        </section>
+      <% } else { %>
+        <ul class="task-list task-grid" role="list">
+          <% tasks.forEach(function (task) { %>
+            <%- include("components/task-item", { task, showProject: true }) %>
+          <% }) %>
+        </ul>
+      <% } %>
     </main>
   </div>
+
+  <%- include("components/task-dialog", { projects }) %>
 </body>
 </html>

@@ -1,0 +1,119 @@
+<%
+/*
+  Fenêtre modale de création / modification d'un projet (une seule par page).
+      include("components/project-form", { project: null })   // nouveau projet
+      include("components/project-form", { project })         // modification
+  La page ouvre la fenêtre avec : openProjectDialog()
+*/
+const editing = !!project
+%>
+<dialog class="modal" id="project-dialog" aria-labelledby="project-dialog-title">
+  <form class="modal-form" method="post" action="<%= editing ? `/projects/${project.slug}/edit` : "/projects" %>" enctype="multipart/form-data">
+    <h2 class="modal-title" id="project-dialog-title"><%= editing ? "Edit project" : "New project" %></h2>
+
+    <label class="field">
+      <span class="field-label">Name</span>
+      <input class="field-input" type="text" name="name" required maxlength="80" placeholder="My project" autocomplete="off"
+             value="<%= editing ? project.name : "" %>">
+    </label>
+
+    <div class="field">
+      <span class="field-label" id="logo-label">Logo <span class="field-optional">(optional)</span></span>
+      <label class="dropzone" id="dropzone" aria-labelledby="logo-label">
+        <input type="file" name="logo" id="logo-input" accept="image/png,image/jpeg,image/webp,image/gif">
+        <img class="dropzone-preview" id="logo-preview" alt="" hidden
+             data-current="<%= editing && project.logo ? `/uploads/projects/${project.logo}` : "" %>">
+        <span class="dropzone-text" id="dropzone-text">
+          <strong>Drop an image here</strong> or click to browse
+          <small>PNG, JPEG, WebP or GIF · 2 MB max</small>
+        </span>
+      </label>
+      <% if (editing) { %>
+        <input type="hidden" name="remove_logo" id="logo-remove-input" value="">
+        <button type="button" class="dropzone-remove" id="logo-remove" hidden>Remove logo</button>
+      <% } %>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Description <span class="field-optional">(optional)</span></span>
+      <textarea class="field-input" name="description" rows="3" maxlength="2000" placeholder="What is this project about?"><%= editing ? project.description : "" %></textarea>
+    </label>
+
+    <label class="field">
+      <span class="field-label">Link <span class="field-optional">(optional)</span></span>
+      <input class="field-input" type="url" name="link" pattern="https?://.+" placeholder="https://github.com/me/my-project" autocomplete="off"
+             value="<%= editing ? project.link : "" %>">
+    </label>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="project-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary"><%= editing ? "Save" : "Create" %></button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const projectDialog = document.getElementById("project-dialog")
+  const projectForm = projectDialog.querySelector("form")
+  const dropzone = document.getElementById("dropzone")
+  const logoInput = document.getElementById("logo-input")
+  const logoPreview = document.getElementById("logo-preview")
+  const dropText = document.getElementById("dropzone-text")
+  const removeButton = document.getElementById("logo-remove")
+  const removeInput = document.getElementById("logo-remove-input")
+  const MAX_LOGO_SIZE = 2 * 1024 * 1024
+  const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
+
+  // Logo affiché : le fichier choisi, sinon le logo actuel (sauf s'il a été retiré).
+  function showPreview() {
+    const file = logoInput.files[0]
+    if (logoPreview.src.startsWith("blob:")) URL.revokeObjectURL(logoPreview.src)
+    if (file && (!LOGO_TYPES.includes(file.type) || file.size > MAX_LOGO_SIZE)) {
+      alert("Please choose a PNG, JPEG, WebP or GIF image of 2 MB or less.")
+      logoInput.value = ""
+    }
+    const chosen = logoInput.files[0]
+    const current = removeInput && removeInput.value ? "" : logoPreview.dataset.current
+    const src = chosen ? URL.createObjectURL(chosen) : current
+
+    logoPreview.hidden = !src
+    dropText.hidden = !!src
+    if (src) logoPreview.src = src
+    else logoPreview.removeAttribute("src")
+    if (removeButton) removeButton.hidden = !src
+  }
+
+  logoInput.addEventListener("change", showPreview)
+  dropzone.addEventListener("dragover", function (event) {
+    event.preventDefault()
+    dropzone.classList.add("is-dragging")
+  })
+  dropzone.addEventListener("dragleave", function () { dropzone.classList.remove("is-dragging") })
+  dropzone.addEventListener("drop", function (event) {
+    event.preventDefault()
+    dropzone.classList.remove("is-dragging")
+    if (event.dataTransfer.files.length) {
+      logoInput.files = event.dataTransfer.files
+      showPreview()
+    }
+  })
+
+  if (removeButton) {
+    removeButton.addEventListener("click", function () {
+      logoInput.value = ""
+      removeInput.value = "1"
+      showPreview()
+    })
+  }
+
+  // Remet le formulaire dans son état initial (valeurs du projet) puis ouvre la fenêtre.
+  function openProjectDialog() {
+    projectForm.reset()
+    if (removeInput) removeInput.value = ""
+    showPreview()
+    projectDialog.showModal()
+  }
+
+  document.getElementById("project-cancel").addEventListener("click", function () { projectDialog.close() })
+  projectDialog.addEventListener("click", function (event) { if (event.target === projectDialog) projectDialog.close() })
+</script>

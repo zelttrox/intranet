@@ -1,0 +1,56 @@
+<%
+/*
+  Fenêtre d'une tâche : titre, projet, jalons (sous-tâches) et progression.
+  Les modifications sont enregistrées tout de suite (routes JSON de routes/tasks.js).
+      include("components/task-dialog", { projects })
+*/
+%>
+<dialog class="modal task-dialog" id="task-dialog" aria-labelledby="task-title">
+  <div class="modal-form">
+    <div class="task-dialog-head">
+      <input class="task-title-input" id="task-title" type="text" maxlength="120" required aria-label="Task title">
+      <button type="button" class="icon-btn" id="task-close-x" aria-label="Close" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Project</span>
+      <select class="field-input" id="task-project">
+        <option value="">No project</option>
+        <% projects.forEach(function (project) { %>
+          <option value="<%= project.id %>"><%= project.name %><%= project.archived_at ? " (archived)" : "" %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label class="task-complete" id="task-complete">
+      <input type="checkbox" id="task-complete-input">
+      <span>Mark as done <small>Add milestones below to split this task into steps.</small></span>
+    </label>
+
+    <div class="field" id="task-progress">
+      <div class="task-progress-head">
+        <span class="field-label">Milestones</span>
+        <span class="task-progress-text" id="task-progress-text"></span>
+      </div>
+      <span class="progress progress-lg" aria-hidden="true"><span class="progress-fill" id="task-progress-fill"></span></span>
+    </div>
+
+    <ul class="milestones" id="task-milestones" role="list"></ul>
+
+    <form class="milestone-add" id="milestone-form">
+      <label class="visually-hidden" for="milestone-input">New milestone</label>
+      <input class="field-input" id="milestone-input" type="text" maxlength="200" required placeholder="Add a milestone…" autocomplete="off">
+      <button type="submit" class="btn btn-ghost">Add</button>
+    </form>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-danger" id="task-delete">Delete task</button>
+      <button type="button" class="btn btn-primary" id="task-close">Done</button>
+    </div>
+  </div>
+</dialog>
+<script type="module" src="/tasks.js"></script>
