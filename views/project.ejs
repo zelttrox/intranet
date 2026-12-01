@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: project.name }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "projects" }) %>
+
+    <main class="main">
+      <a class="back-link" href="/projects">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Projects
+      </a>
+
+      <header class="project-header">
+        <%- include("components/project-logo", { project, size: "lg" }) %>
+        <div class="project-header-text">
+          <h1 class="page-title"><%= project.name %></h1>
+          <% if (project.description) { %>
+            <p class="project-desc"><%= project.description %></p>
+          <% } %>
+        </div>
+        <% if (project.link) { %>
+          <a class="btn btn-ghost project-link" href="<%= project.link %>" target="_blank" rel="noopener noreferrer">
+            Open link
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17L17 7M9 7h8v8"/>
+            </svg>
+          </a>
+        <% } %>
+      </header>
+
+      <section class="chat" aria-labelledby="updates-title">
+        <h2 class="chat-title" id="updates-title">
+          Updates
+          <span class="chat-count"><%= updates.length %></span>
+        </h2>
+
+        <ol class="chat-thread" id="chat-thread">
+          <% if (updates.length === 0) { %>
+            <li class="chat-empty">No updates yet. Post the first one below.</li>
+          <% } %>
+          <% updates.forEach(function (update, index) { %>
+            <li class="chat-message"<%- index === updates.length - 1 ? ' id="latest"' : "" %>>
+              <div class="brand-logo chat-avatar" aria-hidden="true">E</div>
+              <div class="chat-bubble">
+                <div class="chat-meta">
+                  <time datetime="<%= update.created_at.replace(" ", "T") %>Z"><%= update.date %></time>
+                  <form method="post" action="/projects/<%= project.slug %>/updates/<%= update.id %>/delete" class="chat-delete-form">
+                    <button type="submit" class="chat-delete" aria-label="Delete this update" title="Delete">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+                      </svg>
+                    </button>
+                  </form>
+                </div>
+                <p class="chat-text"><%= update.message %></p>
+              </div>
+            </li>
+          <% }) %>
+        </ol>
+
+        <form class="chat-compose" method="post" action="/projects/<%= project.slug %>/updates">
+          <label class="visually-hidden" for="chat-input">New update</label>
+          <textarea class="field-input chat-input" id="chat-input" name="message" rows="3" required maxlength="5000"
+                    placeholder="Write an update… (Ctrl + Enter to send)"></textarea>
+          <button type="submit" class="btn btn-primary chat-send">
+            Send
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>
+            </svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Affiche toujours le message le plus récent (en bas du fil).
+    const thread = document.getElementById("chat-thread")
+    thread.scrollTop = thread.scrollHeight
+
+    const input = document.getElementById("chat-input")
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault()
+        input.form.requestSubmit()
+      }
+    })
+    if (location.hash === "#latest") input.focus()
+
+    document.querySelectorAll(".chat-delete-form").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        if (!confirm("Delete this update?")) event.preventDefault()
+      })
+    })
+  </script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import express from 'express'
 import ejs from 'ejs'
 
+import desktop_route from './routes/desktop.js'
 import tasks_route from './routes/tasks.js'
 import projects_route from './routes/projects.js'
 import alternance_route from './routes/alternance.js'
@@ -10,12 +11,13 @@ const port = 3000;
 
 server.set("view engine", "ejs")
 server.use(express.static("static"));
+// Fichiers envoyés par l'utilisateur (logos des projets)
+server.use("/uploads", express.static("data/uploads", {
+  setHeaders: function (response) { response.set("X-Content-Type-Options", "nosniff") },
+}));
 server.use(express.urlencoded({ extended: false }));
 
-server.get("/", function (request, response) {
-    response.render("desktop", {})
-})
-
+server.use("/", desktop_route)
 server.use("/tasks", tasks_route)
 server.use("/projects", projects_route)
 server.use("/alternance", alternance_route)

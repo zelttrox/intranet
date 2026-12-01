@@ -1,0 +1,11 @@
+<%
+/*
+  Logo d'un projet : l'image envoyée, sinon la première lettre du nom sur le dégradé.
+      include("components/project-logo", { project, size: "md" })   // "md" ou "lg"
+*/
+%>
+<% if (project.logo) { %>
+  <img class="project-logo project-logo-<%= size %>" src="/uploads/projects/<%= project.logo %>" alt="">
+<% } else { %>
+  <span class="project-logo project-logo-<%= size %> project-logo-fallback" aria-hidden="true"><%= project.name.charAt(0).toUpperCase() %></span>
+<% } %>
