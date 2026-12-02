@@ -13,6 +13,63 @@
         <p class="page-sub">Your apps and favourite websites, all in one place.</p>
       </header>
 
+      <%
+        // Statistiques de l'intranet (getStats dans database.js) : une tuile par chiffre, qui mène à sa page.
+        const plural = function (count, one, many) { return `${count} ${count === 1 ? one : many}` }
+        const milestonePercent = stats.tasks.milestonesTotal
+          ? Math.round(stats.tasks.milestonesDone / stats.tasks.milestonesTotal * 100) : 0
+        // Grille 2 × 2, dans l'ordre de lecture : projets | tâches en cours / updates | tâches terminées.
+        const statTiles = [
+          {
+            label: "Open projects", value: stats.projects.open, href: "/projects",
+            icon: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+            sub: `${stats.projects.archived} archived`,
+          },
+          {
+            label: "Open tasks", value: stats.tasks.open, href: "/tasks",
+            icon: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
+            meter: stats.tasks.milestonesTotal ? milestonePercent : null,
+            sub: stats.tasks.milestonesTotal
+              ? `${stats.tasks.milestonesDone} of ${plural(stats.tasks.milestonesTotal, "milestone", "milestones")} done`
+              : "No milestones yet",
+          },
+          {
+            label: "Updates this week", value: stats.updates.thisWeek,
+            href: stats.updates.last ? `/projects/${stats.updates.last.project_slug}#latest` : "/projects",
+            icon: '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
+            sub: stats.updates.last
+              ? `${stats.updates.lastWeek} the week before · last ${stats.updates.last.ago} in ${stats.updates.last.project_name}`
+              : "No updates yet",
+          },
+          {
+            label: "Completed tasks", value: stats.tasks.done, href: "/tasks?filter=archived",
+            icon: '<path d="M20 6L9 17l-5-5"/>',
+            sub: stats.tasks.done ? `${stats.tasks.proven} with a proof update` : "Nothing completed yet",
+          },
+        ]
+      %>
+      <section class="desk-section" aria-labelledby="overview-title">
+        <h2 class="section-title" id="overview-title">Overview</h2>
+        <ul class="stats" role="list">
+          <% statTiles.forEach(function (tile) { %>
+            <li>
+              <a class="stat" href="<%= tile.href %>">
+                <span class="stat-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%- tile.icon %></svg>
+                  <%= tile.label %>
+                </span>
+                <span class="stat-value"><%= tile.value %></span>
+                <% if (tile.meter !== undefined && tile.meter !== null) { %>
+                  <span class="progress stat-meter" aria-hidden="true"><span class="progress-fill" style="width: <%= tile.meter %>%"></span></span>
+                <% } %>
+                <span class="stat-sub"><%= tile.sub %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+
+      <h2 class="section-title">Links</h2>
       <ul class="tiles" role="list">
         <% links.forEach(function (link) { %>
           <li class="tile-item">

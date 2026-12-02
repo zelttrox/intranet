@@ -1,7 +1,7 @@
 import express from 'express'
 import { readdirSync } from 'node:fs'
 
-import { getDesktopLinks, addDesktopLink, updateDesktopLink, deleteDesktopLink } from '../database.js'
+import { getDesktopLinks, addDesktopLink, updateDesktopLink, deleteDesktopLink, getStats } from '../database.js'
 
 const router = express.Router()
 
@@ -25,8 +25,22 @@ function isHttpUrl(value) {
   }
 }
 
+const relativeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
+
+// Date SQLite (UTC, sans fuseau) -> "2 hours ago", "yesterday"...
+function timeAgo(sqliteDate) {
+  const seconds = (new Date(sqliteDate.replace(" ", "T") + "Z") - Date.now()) / 1000
+  const units = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]]
+  for (const [unit, size] of units) {
+    if (Math.abs(seconds) >= size) return relativeFormat.format(Math.round(seconds / size), unit)
+  }
+  return "just now"
+}
+
 router.get("/", function (request, response) {
-  response.render("desktop", { links: getDesktopLinks(), logos: getLogos() })
+  const stats = getStats()
+  if (stats.updates.last) stats.updates.last.ago = timeAgo(stats.updates.last.created_at)
+  response.render("desktop", { links: getDesktopLinks(), logos: getLogos(), stats })
 })
 
 // Lit et vérifie les champs du formulaire. Renvoie null si invalide.

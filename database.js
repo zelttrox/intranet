@@ -471,4 +471,43 @@ export function deleteContact(id) {
   return db.prepare("DELETE FROM contacts WHERE id = ?").run(id).changes > 0
 }
 
+/* ===== Statistiques (page Desktop) ===== */
+
+export function getStats() {
+  const tasks = getTasks()
+  const openTasks = tasks.filter(function (task) { return !task.archived })
+  const doneTasks = tasks.filter(function (task) { return task.archived })
+  // Tâches terminées dont un message du fil est la preuve.
+  const proven = new Set(db.prepare("SELECT DISTINCT task_id FROM project_updates WHERE task_id IS NOT NULL").all()
+    .map(function (row) { return row.task_id }))
+
+  const projects = db.prepare(`
+    SELECT COALESCE(SUM(archived_at IS NULL), 0) AS open, COALESCE(SUM(archived_at IS NOT NULL), 0) AS archived FROM projects
+  `).get()
+
+  const updates = db.prepare(`
+    SELECT COALESCE(SUM(created_at >= datetime('now', '-7 days')), 0) AS this_week,
+           COALESCE(SUM(created_at >= datetime('now', '-14 days') AND created_at < datetime('now', '-7 days')), 0) AS last_week
+    FROM project_updates
+  `).get()
+  const lastUpdate = db.prepare(`
+    SELECT u.created_at, p.name AS project_name, p.slug AS project_slug
+    FROM project_updates u JOIN projects p ON p.id = u.project_id
+    ORDER BY u.created_at DESC, u.id DESC LIMIT 1
+  `).get() || null
+
+  return {
+    tasks: {
+      open: openTasks.length,
+      // Jalons des tâches en cours : faits / total.
+      milestonesDone: openTasks.reduce(function (sum, task) { return sum + task.done }, 0),
+      milestonesTotal: openTasks.reduce(function (sum, task) { return sum + task.total }, 0),
+      done: doneTasks.length,
+      proven: doneTasks.filter(function (task) { return proven.has(task.id) }).length,
+    },
+    projects: { open: projects.open, archived: projects.archived },
+    updates: { thisWeek: updates.this_week, lastWeek: updates.last_week, last: lastUpdate },
+  }
+}
+
 export default db
