@@ -1,0 +1,16 @@
+<%
+/*
+  Champ adresse avec suggestions (voir static/address-input.js).
+  Les champs cachés lat / lng reçoivent les coordonnées de la suggestion choisie.
+      include("components/address-input", { value: "", id: "company-address", form: "" })
+  form (facultatif) : id du formulaire si le champ est en dehors (ligne d'un tableau).
+*/
+const formAttribute = typeof form !== "undefined" && form ? ` form="${form}"` : ""
+%>
+<span class="address-field">
+  <input class="field-input" type="text" name="address" id="<%= id %>" maxlength="300" autocomplete="off"
+         placeholder="12 rue de la Paix, Paris" value="<%= value %>" data-address-input<%- formAttribute %>>
+  <input type="hidden" name="lat" value=""<%- formAttribute %>>
+  <input type="hidden" name="lng" value=""<%- formAttribute %>>
+</span>
+<script type="module" src="/address-input.js"></script>

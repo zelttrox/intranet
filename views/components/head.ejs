@@ -3,6 +3,7 @@
   <head> partagé.
   Dans une page :
       include("components/head", { title: "Tasks" })
+  styles (facultatif) : feuilles de style à charger avant style.css (ex. Leaflet).
 */
 %>
 <meta charset="utf-8">
@@ -11,4 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+<% (typeof styles !== "undefined" ? styles : []).forEach(function (href) { %>
+<link rel="stylesheet" href="<%= href %>">
+<% }) %>
 <link rel="stylesheet" href="/style.css">

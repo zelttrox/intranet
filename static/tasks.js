@@ -2,6 +2,7 @@
   Fenêtre d'une tâche (views/components/task-dialog.ejs).
   - Un clic sur un élément [data-task-id] ouvre la tâche.
   - Une adresse finissant par #task-12 ouvre la tâche 12 (après sa création).
+  - Un évènement "task:open" ({ detail: { id } }) l'ouvre aussi (Graph view).
   - Une tâche est archivée quand tous ses jalons sont faits : c'est le serveur qui le calcule.
   - Chaque modification est envoyée tout de suite au serveur, qui renvoie la tâche à jour ;
     les cartes de la page (barre de progression...) sont alors mises à jour.
@@ -18,6 +19,10 @@ const progressFill = document.getElementById("task-progress-fill")
 const milestoneList = document.getElementById("task-milestones")
 const milestoneForm = document.getElementById("milestone-form")
 const milestoneInput = document.getElementById("milestone-input")
+const proofLink = document.getElementById("task-proof")
+const proofDate = document.getElementById("task-proof-date")
+const proofText = document.getElementById("task-proof-text")
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 let task = null
 // Projet changé, tâche supprimée, archivée ou désarchivée (tous les jalons faits ou non) :
@@ -72,7 +77,19 @@ function show(updated) {
   completeInput.checked = task.completed
 
   milestoneList.replaceChildren(...task.subtasks.map(milestoneItem))
+  showProof(task.proof)
   updateCards()
+}
+
+// Message du fil d'un projet posté comme preuve que la tâche est faite (voir views/project.ejs).
+function showProof(proof) {
+  proofLink.hidden = !proof
+  if (!proof) return
+  const date = new Date(proof.created_at.replace(" ", "T") + "Z")
+  proofLink.href = `/projects/${proof.project_slug}#update-${proof.id}`
+  proofDate.dateTime = date.toISOString()
+  proofDate.textContent = dateFormat.format(date)
+  proofText.textContent = proof.message || `Update in ${proof.project_name} (pictures)`
 }
 
 function milestoneItem(subtask) {
@@ -131,6 +148,9 @@ document.addEventListener("click", function (event) {
   const card = event.target.closest("[data-task-id]")
   if (card) open(card.dataset.taskId)
 })
+
+// Depuis la Graph view (static/task-graph.js), qui dessine dans un <canvas>.
+document.addEventListener("task:open", function (event) { open(event.detail.id) })
 
 titleInput.addEventListener("keydown", function (event) {
   if (event.key === "Enter") titleInput.blur()

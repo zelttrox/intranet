@@ -5,6 +5,7 @@
   "dependencies": {
     "ejs": "^6.0.1",
     "express": "^5.2.1",
+    "leaflet": "^1.9.4",
     "multer": "^2.5.0"
   }
 }

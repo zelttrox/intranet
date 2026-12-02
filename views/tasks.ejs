@@ -13,11 +13,20 @@
         <p class="page-sub">What needs to get done. Click a task to see its milestones.</p>
       </header>
 
-      <%- include("components/filter-tabs", { base: "/tasks", filter, counts }) %>
+      <div class="tasks-toolbar">
+        <%- include("components/filter-tabs", { base: view === "graph" ? "/tasks?view=graph" : "/tasks", filter, counts }) %>
+
+        <nav class="filter-tabs" aria-label="View">
+          <% [{ id: "list", label: "List", href: "/tasks" }, { id: "graph", label: "Graph", href: "/tasks?view=graph" }].forEach(function (tab) { %>
+            <a class="filter-tab<%= view === tab.id ? " is-active" : "" %>" href="<%= tab.href %><%= filter === "archived" ? (tab.id === "graph" ? "&" : "?") + "filter=archived" : "" %>"<%- view === tab.id ? ' aria-current="page"' : "" %>><%= tab.label %></a>
+          <% }) %>
+        </nav>
+      </div>
 
       <% if (filter === "active") { %>
       <form class="task-add" method="post" action="/tasks">
         <input type="hidden" name="from" value="tasks">
+        <input type="hidden" name="view" value="<%= view %>">
         <label class="visually-hidden" for="task-add-title">New task</label>
         <input class="field-input task-add-title" id="task-add-title" type="text" name="title" required maxlength="120" placeholder="New task…" autocomplete="off">
         <label class="visually-hidden" for="task-add-project">Project</label>
@@ -35,6 +44,13 @@
         <section class="empty">
           <p><%= filter === "archived" ? "No archived tasks. Tasks are archived once they are done (or all their milestones are)." : "Nothing to do. Add a task above." %></p>
         </section>
+      <% } else if (view === "graph") { %>
+        <section class="task-graph-wrap">
+          <canvas class="task-graph" id="task-graph" role="img" aria-label="Graph of tasks grouped around their projects. Hover a point to see its name, click to open it."></canvas>
+          <p class="task-graph-hint">Hover a point to see its name · Click to open · Drag to move</p>
+        </section>
+        <script type="application/json" id="task-graph-data"><%- JSON.stringify(graph).replace(/</g, "\\u003c") %></script>
+        <script type="module" src="/task-graph.js"></script>
       <% } else { %>
         <ul class="task-list task-grid" role="list">
           <% tasks.forEach(function (task) { %>

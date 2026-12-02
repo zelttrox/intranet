@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   getProjects, getProjectBySlug, addProject, updateProject, setProjectArchived, deleteProject,
-  getProjectUpdates, addProjectUpdate, deleteProjectUpdate, getTasks,
+  getProjectUpdates, addProjectUpdate, deleteProjectUpdate, getTasks, getTask,
 } from '../database.js'
 
 const router = express.Router()
@@ -192,6 +192,16 @@ router.post("/:slug/updates", uploadUpdateImages, function (request, response) {
     return response.status(400).send("Invalid update: write a message (5000 characters max) or attach a picture.")
   }
 
+  // Tâche (optionnelle) dont ce message est la preuve : une tâche en cours de ce projet.
+  let taskId = null
+  if (request.body.task_id) {
+    const task = getTask(Number(request.body.task_id))
+    if (!task || task.project_id !== project.id || task.archived) {
+      return response.status(400).send("Invalid task: pick an active task of this project.")
+    }
+    taskId = task.id
+  }
+
   // On vérifie toutes les images avant d'en enregistrer une seule.
   const extensions = files.map(function (file) { return imageExtension(file.buffer) })
   if (extensions.includes(null)) {
@@ -203,7 +213,7 @@ router.post("/:slug/updates", uploadUpdateImages, function (request, response) {
     return name
   })
 
-  addProjectUpdate(project.id, message, images)
+  addProjectUpdate(project.id, message, images, taskId)
   response.redirect(`/projects/${project.slug}#latest`)
 })
 

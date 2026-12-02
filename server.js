@@ -15,6 +15,8 @@ server.use(express.static("static"));
 server.use("/uploads", express.static("data/uploads", {
   setHeaders: function (response) { response.set("X-Content-Type-Options", "nosniff") },
 }));
+// Leaflet (cartes de la page Alternance), installé avec npm.
+server.use("/vendor/leaflet", express.static("node_modules/leaflet/dist"));
 server.use(express.urlencoded({ extended: false }));
 server.use(express.json());
 

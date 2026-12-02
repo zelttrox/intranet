@@ -1,0 +1,63 @@
+<%
+/*
+  En-tête de la page Alternance avec ses onglets.
+      include("components/alternance-header", { tab: "companies", counts })
+  tab = "companies" | "contacts" | "map" ; counts = { companies, contacts, map }
+  Sur l'onglet Companies : boutons Import / Export CSV à droite des onglets.
+*/
+const tabs = [
+  { id: "companies", label: "Companies", href: "/alternance" },
+  { id: "contacts", label: "Contacts", href: "/alternance/contacts" },
+  { id: "map", label: "Map", href: "/alternance/map" },
+]
+%>
+<header class="page-header">
+  <h1 class="page-title">Alternance</h1>
+  <p class="page-sub">The companies you're reaching out to, their contacts and where they are.</p>
+</header>
+
+<div class="alternance-toolbar">
+<nav class="filter-tabs" aria-label="Alternance">
+  <% tabs.forEach(function (item) { %>
+    <a class="filter-tab<%= tab === item.id ? " is-active" : "" %>" href="<%= item.href %>"<%- tab === item.id ? ' aria-current="page"' : "" %>>
+      <%= item.label %>
+      <span class="filter-count"><%= counts[item.id] %></span>
+    </a>
+  <% }) %>
+</nav>
+
+<% if (tab === "companies") { %>
+  <%# Import / export du tableau en CSV (routes/alternance.js) %>
+  <div class="sheet-actions">
+    <form method="post" action="/alternance/import" enctype="multipart/form-data" id="import-form">
+      <label class="btn btn-ghost" id="import-button"
+             title="CSV file with the columns Company, Sector, Location, Contact. Companies already in the table (same name) are updated.">
+        <input type="file" name="file" id="import-file" accept=".csv,text/csv">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+        <span id="import-label">Import CSV</span>
+      </label>
+    </form>
+    <a class="btn btn-ghost" href="/alternance/export" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+      </svg>
+      Export CSV
+    </a>
+  </div>
+  <script>
+    document.getElementById("import-file").addEventListener("change", function (event) {
+      const file = event.target.files[0]
+      if (!file) return
+      if (!confirm(`Import "${file.name}"?\n\nNew companies are added. Companies already in the table (same name) are updated, and their missing contacts added.`)) {
+        event.target.value = ""
+        return
+      }
+      document.getElementById("import-label").textContent = "Importing…"
+      document.getElementById("import-button").classList.add("is-busy")
+      document.getElementById("import-form").submit()
+    })
+  </script>
+<% } %>
+</div>

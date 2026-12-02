@@ -8,15 +8,98 @@
     <%- include("components/menu", { active: "alternance" }) %>
 
     <main class="main">
-      <header class="page-header">
-        <h1 class="page-title">Alternance</h1>
-        <p class="page-sub">Everything related to your work-study programme.</p>
-      </header>
+      <%- include("components/alternance-header", { tab, counts }) %>
 
-      <section class="empty">
-        <p>Nothing here yet.</p>
-      </section>
+      <% if (notice) { %>
+        <p class="notice<%= notice.error ? " is-error" : "" %>" role="status"><%= notice.text %></p>
+      <% } %>
+
+      <%# Formulaire de la ligne d'ajout : ses champs sont dans le tableau (attribut form="company-add"). %>
+      <form id="company-add" method="post" action="/alternance/companies"></form>
+
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th scope="col" class="sheet-num"><span class="visually-hidden">Row</span></th>
+              <th scope="col">Company</th>
+              <th scope="col">Sector</th>
+              <th scope="col">Location</th>
+              <th scope="col">Contact</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (companies.length === 0) { %>
+              <tr><td class="sheet-empty" colspan="5">No companies yet. Add the first one in the row below.</td></tr>
+            <% } %>
+            <% companies.forEach(function (company, index) { %>
+              <tr>
+                <td class="sheet-num"><%= index + 1 %></td>
+                <td><a class="sheet-link" href="/alternance/companies/<%= company.id %>"><%= company.name %></a></td>
+                <td><%- include("components/sector-chips", { sectors: company.sectors }) %></td>
+                <td>
+                  <% if (company.address) { %>
+                    <span class="sheet-location<%= company.lat === null ? " is-unlocated" : "" %>"
+                          title="<%= company.lat === null ? "Address not found on the map" : company.address %>">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>
+                      </svg>
+                      <span><%= company.address %></span>
+                    </span>
+                  <% } %>
+                </td>
+                <td>
+                  <span class="contact-links">
+                    <% company.contacts.forEach(function (contact) { %>
+                      <button type="button" class="contact-link" data-contact-id="<%= contact.id %>" aria-haspopup="dialog"><%= contact.name %></button>
+                    <% }) %>
+                  </span>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot>
+            <tr class="sheet-add">
+              <td class="sheet-num">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </td>
+              <td>
+                <label class="visually-hidden" for="company-add-name">Company</label>
+                <input class="field-input sheet-input" id="company-add-name" type="text" name="name" form="company-add"
+                       required maxlength="120" placeholder="New company…" autocomplete="off">
+              </td>
+              <td><%- include("components/sector-picker", { sectors, selected: [], form: "company-add" }) %></td>
+              <td>
+                <label class="visually-hidden" for="company-add-address">Location</label>
+                <%- include("components/address-input", { value: "", id: "company-add-address", form: "company-add" }) %>
+              </td>
+              <td>
+                <span class="sheet-add-last">
+                  <label class="visually-hidden" for="company-add-contact">Contact</label>
+                  <input class="field-input sheet-input" id="company-add-contact" type="text" name="contact" form="company-add"
+                         maxlength="120" placeholder="Contact name" autocomplete="off">
+                  <button type="submit" class="btn btn-primary sheet-add-btn" form="company-add">Add</button>
+                </span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="sheet-hint">Click a company to open its page, or a contact to fill in their email and phone.</p>
     </main>
   </div>
+
+  <%- include("components/contact-dialog", { contacts, companies, back: "/alternance" }) %>
+
+  <script>
+    // Après un import : le message reste affiché, mais pas dans l'adresse (pas de nouveau message en rechargeant).
+    if (location.search.includes("import=")) history.replaceState(null, "", location.pathname + location.hash)
+
+    // Après un ajout (/alternance#new) : curseur dans la ligne d'ajout pour enchaîner.
+    if (location.hash === "#new") {
+      history.replaceState(null, "", location.pathname)
+      document.getElementById("company-add-name").focus()
+    }
+  </script>
 </body>
 </html>

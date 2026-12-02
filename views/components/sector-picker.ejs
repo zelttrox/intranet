@@ -1,0 +1,16 @@
+<%
+/*
+  Choix des secteurs (plusieurs possibles) : des cases à cocher en forme de pastilles.
+      include("components/sector-picker", { sectors, selected: company.sectors, form: "" })
+  form (facultatif) : id du formulaire si le sélecteur est en dehors (ligne d'un tableau).
+*/
+const formAttribute = typeof form !== "undefined" && form ? ` form="${form}"` : ""
+%>
+<span class="sector-pick" role="group" aria-label="Sector">
+  <% sectors.forEach(function (sector) { %>
+    <label class="sector-toggle">
+      <input type="checkbox" name="sectors" value="<%= sector %>"<%- formAttribute %><%= selected.includes(sector) ? " checked" : "" %>>
+      <span class="sector-chip sector-<%= sector.toLowerCase() %>"><%= sector %></span>
+    </label>
+  <% }) %>
+</span>

@@ -78,7 +78,7 @@
           <% updates.forEach(function (update, index) { %>
             <li class="chat-message"<%- index === updates.length - 1 ? ' id="latest"' : "" %>>
               <div class="brand-logo chat-avatar" aria-hidden="true">E</div>
-              <div class="chat-bubble">
+              <div class="chat-bubble" id="update-<%= update.id %>">
                 <div class="chat-meta">
                   <time datetime="<%= update.created_at.replace(" ", "T") %>Z"><%= update.date %></time>
                   <form method="post" action="/projects/<%= project.slug %>/updates/<%= update.id %>/delete" class="chat-delete-form">
@@ -89,6 +89,14 @@
                     </button>
                   </form>
                 </div>
+                <% if (update.task_id) { %>
+                  <button type="button" class="chat-proof" data-task-id="<%= update.task_id %>" aria-haspopup="dialog" title="Open the task">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 6L9 17l-5-5"/>
+                    </svg>
+                    <span>Completed <strong><%= update.task_title %></strong></span>
+                  </button>
+                <% } %>
                 <% if (update.message) { %>
                   <p class="chat-text"><%= update.message %></p>
                 <% } %>
@@ -108,6 +116,20 @@
 
         <form class="chat-compose" id="chat-compose" method="post" action="/projects/<%= project.slug %>/updates" enctype="multipart/form-data">
           <ul class="chat-attachments" id="chat-attachments" role="list" hidden></ul>
+          <% if (activeTasks.length > 0) { %>
+            <label class="chat-proof-pick">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6L9 17l-5-5"/>
+              </svg>
+              <span>Proof of completion for</span>
+              <select class="field-input" name="task_id" id="chat-task">
+                <option value="">No task</option>
+                <% activeTasks.forEach(function (task) { %>
+                  <option value="<%= task.id %>"><%= task.title %></option>
+                <% }) %>
+              </select>
+            </label>
+          <% } %>
           <div class="chat-compose-row">
             <label class="icon-btn chat-attach" title="Attach pictures">
               <input type="file" name="images" id="chat-files" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
@@ -273,6 +295,21 @@
       }
     })
     if (location.hash === "#latest") chatInput.focus()
+
+    // Envoyer un message comme preuve termine la tâche : on le confirme.
+    const chatTask = document.getElementById("chat-task")
+    chatForm.addEventListener("submit", function (event) {
+      if (event.defaultPrevented || !chatTask?.value) return
+      const title = chatTask.selectedOptions[0].textContent
+      if (!confirm(`Post this update as proof and mark "${title}" as done?`)) event.preventDefault()
+    })
+
+    // Lien depuis la fenêtre d'une tâche (#update-12) : on met le message en avant.
+    const linked = location.hash.match(/^#update-\d+$/) && document.querySelector(location.hash)
+    if (linked) {
+      linked.scrollIntoView({ block: "center" })
+      linked.classList.add("is-highlighted")
+    }
 
     document.querySelectorAll(".chat-delete-form").forEach(function (form) {
       form.addEventListener("submit", function (event) {

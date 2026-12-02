@@ -1,0 +1,58 @@
+<%
+/*
+  Fenêtre d'un contact : son entreprise (lien vers la fiche), son nom, son email, son téléphone.
+  Un clic sur un élément [data-contact-id] l'ouvre ; une adresse finissant par #contact-12 aussi.
+      include("components/contact-dialog", { contacts, companies, back: "/alternance/contacts" })
+  back = page où revenir après l'enregistrement.
+*/
+const data = contacts.map(function ({ id, company_id, company_name, name, email, phone }) {
+  return { id, company_id, company_name, name, email, phone }
+})
+%>
+<dialog class="modal" id="contact-dialog" aria-labelledby="contact-dialog-title">
+  <form class="modal-form" method="post" id="contact-form">
+    <input type="hidden" name="back" value="<%= back %>">
+    <div class="contact-dialog-head">
+      <h2 class="modal-title" id="contact-dialog-title">Contact</h2>
+      <a class="contact-company" id="contact-company" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 21h18M5 21V5a2 2 0 012-2h6a2 2 0 012 2v16M15 9h2a2 2 0 012 2v10M9 7h2M9 11h2M9 15h2"/>
+        </svg>
+        <span id="contact-company-name"></span>
+      </a>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Name</span>
+      <input class="field-input" type="text" name="name" id="contact-name" required maxlength="120" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="field-label">Company</span>
+      <select class="field-input" name="company_id" id="contact-company-id">
+        <option value="">No company</option>
+        <% companies.forEach(function (company) { %>
+          <option value="<%= company.id %>"><%= company.name %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="field-label">Email <span class="field-optional">(optional)</span></span>
+      <input class="field-input" type="email" name="email" id="contact-email" maxlength="200" placeholder="jane.doe@company.com" autocomplete="off">
+    </label>
+
+    <label class="field">
+      <span class="field-label">Phone <span class="field-optional">(optional)</span></span>
+      <input class="field-input" type="tel" name="phone" id="contact-phone" maxlength="30" placeholder="06 12 34 56 78" autocomplete="off">
+    </label>
+
+    <div class="modal-actions">
+      <button type="submit" class="btn btn-danger" id="contact-delete" formnovalidate>Delete</button>
+      <button type="button" class="btn btn-ghost" id="contact-cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save</button>
+    </div>
+  </form>
+</dialog>
+<script type="application/json" id="contacts-data"><%- JSON.stringify(data).replace(/</g, "\\u003c") %></script>
+<script type="module" src="/contact-dialog.js"></script>

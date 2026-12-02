@@ -2,10 +2,11 @@
 /*
   Onglets Active / Archived d'une liste (filtre passé dans l'adresse : ?filter=archived).
       include("components/filter-tabs", { base: "/tasks", filter, counts: { active: 3, archived: 1 } })
+  base peut déjà contenir des paramètres (ex. "/tasks?view=graph").
 */
 const tabs = [
   { id: "active", label: "Active", href: base },
-  { id: "archived", label: "Archived", href: `${base}?filter=archived` },
+  { id: "archived", label: "Archived", href: `${base}${base.includes("?") ? "&" : "?"}filter=archived` },
 ]
 %>
 <nav class="filter-tabs" aria-label="Filter">

@@ -1,0 +1,40 @@
+<%
+// Entreprises placées sur la carte, et celles dont l'adresse est absente ou introuvable.
+const located = companies.filter(function (company) { return company.lat !== null })
+const unlocated = companies.filter(function (company) { return company.lat === null })
+const points = located.map(function ({ id, name, sectors, address, lat, lng, contacts }) {
+  return { id, name, sectors, address, lat, lng, contacts: contacts.map(function (contact) { return contact.name }) }
+})
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: "Map · Alternance", styles: ["/vendor/leaflet/leaflet.css"] }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "alternance" }) %>
+
+    <main class="main">
+      <%- include("components/alternance-header", { tab, counts }) %>
+
+      <div class="company-map company-map-lg" data-points="map-data" role="region"
+           aria-label="Map of the companies. Hover a point to see its details, click it to open the company."></div>
+      <script type="application/json" id="map-data"><%- JSON.stringify(points).replace(/</g, "\\u003c") %></script>
+      <p class="sheet-hint">Hover a point to see the company · Click to open its page</p>
+
+      <% if (unlocated.length) { %>
+        <p class="map-unlocated">
+          Not on the map (no address, or address not found):
+          <% unlocated.forEach(function (company, index) { %>
+            <a class="sheet-link" href="/alternance/companies/<%= company.id %>"><%= company.name %></a><%= index < unlocated.length - 1 ? "," : "" %>
+          <% }) %>
+        </p>
+      <% } %>
+    </main>
+  </div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/company-map.js"></script>
+</body>
+</html>

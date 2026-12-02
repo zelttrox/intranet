@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: "Contacts · Alternance" }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "alternance" }) %>
+
+    <main class="main">
+      <%- include("components/alternance-header", { tab, counts }) %>
+
+      <form id="contact-add" method="post" action="/alternance/contacts">
+        <input type="hidden" name="back" value="/alternance/contacts">
+      </form>
+
+      <div class="sheet-wrap">
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th scope="col">Company</th>
+              <th scope="col">Name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% if (contacts.length === 0) { %>
+              <tr><td class="sheet-empty" colspan="4">No contacts yet. Add one below, or from a company.</td></tr>
+            <% } %>
+            <% contacts.forEach(function (contact) { %>
+              <tr>
+                <td>
+                  <% if (contact.company_id) { %>
+                    <a class="sheet-link" href="/alternance/companies/<%= contact.company_id %>"><%= contact.company_name %></a>
+                  <% } else { %>
+                    <span class="sheet-muted">No company</span>
+                  <% } %>
+                </td>
+                <td><button type="button" class="contact-link" data-contact-id="<%= contact.id %>" aria-haspopup="dialog"><%= contact.name %></button></td>
+                <td>
+                  <% if (contact.email) { %><a class="sheet-plain-link" href="mailto:<%= contact.email %>"><%= contact.email %></a><% } %>
+                </td>
+                <td>
+                  <% if (contact.phone) { %><a class="sheet-plain-link" href="tel:<%= contact.phone.replace(/[^0-9+]/g, "") %>"><%= contact.phone %></a><% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot>
+            <tr class="sheet-add">
+              <td>
+                <label class="visually-hidden" for="contact-add-company">Company</label>
+                <select class="field-input sheet-input" id="contact-add-company" name="company_id" form="contact-add">
+                  <option value="">No company</option>
+                  <% companies.forEach(function (company) { %>
+                    <option value="<%= company.id %>"><%= company.name %></option>
+                  <% }) %>
+                </select>
+              </td>
+              <td>
+                <label class="visually-hidden" for="contact-add-name">Name</label>
+                <input class="field-input sheet-input" id="contact-add-name" type="text" name="name" form="contact-add"
+                       required maxlength="120" placeholder="New contact…" autocomplete="off">
+              </td>
+              <td>
+                <label class="visually-hidden" for="contact-add-email">Email</label>
+                <input class="field-input sheet-input" id="contact-add-email" type="email" name="email" form="contact-add"
+                       maxlength="200" placeholder="Email" autocomplete="off">
+              </td>
+              <td>
+                <span class="sheet-add-last">
+                  <label class="visually-hidden" for="contact-add-phone">Phone</label>
+                  <input class="field-input sheet-input" id="contact-add-phone" type="tel" name="phone" form="contact-add"
+                         maxlength="30" placeholder="Phone" autocomplete="off">
+                  <button type="submit" class="btn btn-primary sheet-add-btn" form="contact-add">Add</button>
+                </span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="sheet-hint">Click a name to edit the contact or change their company.</p>
+    </main>
+  </div>
+
+  <%- include("components/contact-dialog", { contacts, companies, back: "/alternance/contacts" }) %>
+</body>
+</html>

@@ -37,14 +37,30 @@ function sendTask(request, response) {
 }
 
 // Active = tâches en cours ; Archived = tâches dont tous les jalons sont faits.
+// view=graph : les mêmes tâches en graphe, autour de leur projet (static/task-graph.js).
 router.get("/", function (request, response) {
   const filter = request.query.filter === "archived" ? "archived" : "active"
+  const view = request.query.view === "graph" ? "graph" : "list"
   const all = getTasks()
   const tasks = all.filter(function (task) { return task.archived === (filter === "archived") })
   const archivedCount = all.filter(function (task) { return task.archived }).length
   const counts = { active: all.length - archivedCount, archived: archivedCount }
 
-  response.render("tasks", { tasks, filter, counts, projects: getProjects() })
+  const projects = getProjects()
+
+  // Graph view : seulement les projets qui ont au moins une tâche affichée.
+  let graph = null
+  if (view === "graph") {
+    const used = new Set(tasks.map(function (task) { return task.project_id }))
+    graph = {
+      projects: projects
+        .filter(function (project) { return used.has(project.id) })
+        .map(function ({ id, name, slug }) { return { id, name, slug } }),
+      tasks: tasks.map(function ({ id, title, project_id, archived }) { return { id, title, project_id, archived } }),
+    }
+  }
+
+  response.render("tasks", { tasks, filter, view, counts, projects, graph })
 })
 
 // Formulaire classique (page Tasks ou panneau d'un projet) : on revient là où on était
@@ -59,7 +75,7 @@ router.post("/", function (request, response) {
   const id = addTask(title, projectId)
   const back = request.body.from === "project" && projectId !== null
     ? `/projects/${getProjectById(projectId).slug}`
-    : "/tasks"
+    : request.body.view === "graph" ? "/tasks?view=graph" : "/tasks"
   response.redirect(`${back}#task-${id}`)
 })
 

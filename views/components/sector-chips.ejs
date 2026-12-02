@@ -1,0 +1,13 @@
+<%
+/*
+  Secteurs d'une entreprise, en pastilles de couleur.
+      include("components/sector-chips", { sectors: ["Infra", "Cyber"] })
+*/
+%>
+<% if (sectors.length) { %>
+  <span class="sector-chips">
+    <% sectors.forEach(function (sector) { %>
+      <span class="sector-chip sector-<%= sector.toLowerCase() %>"><%= sector %></span>
+    <% }) %>
+  </span>
+<% } %>

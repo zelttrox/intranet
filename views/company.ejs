@@ -1,0 +1,197 @@
+<%
+const back = `/alternance/companies/${company.id}`
+const points = company.lat === null ? [] : [{
+  id: company.id, name: company.name, sectors: company.sectors, address: company.address,
+  lat: company.lat, lng: company.lng, contacts: company.contacts.map(function (contact) { return contact.name }),
+}]
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: company.name, styles: ["/vendor/leaflet/leaflet.css"] }) %>
+</head>
+<body>
+  <div class="app">
+    <%- include("components/menu", { active: "alternance" }) %>
+
+    <main class="main">
+      <a class="back-link" href="/alternance">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+        Alternance
+      </a>
+
+      <header class="project-header">
+        <div class="project-header-text">
+          <h1 class="page-title"><%= company.name %></h1>
+          <%- include("components/sector-chips", { sectors: company.sectors }) %>
+        </div>
+        <div class="project-actions">
+          <form method="post" action="/alternance/companies/<%= company.id %>/delete" class="project-archive-form" id="company-delete-form">
+            <button type="submit" class="btn btn-danger project-link">
+              Delete
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+              </svg>
+            </button>
+          </form>
+          <button type="button" class="btn btn-ghost project-link" id="company-edit-open" aria-haspopup="dialog">
+            Edit
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/>
+            </svg>
+          </button>
+          <% if (company.website) { %>
+            <a class="btn btn-ghost project-link" href="<%= company.website %>" target="_blank" rel="noopener noreferrer">
+              Website
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17L17 7M9 7h8v8"/>
+              </svg>
+            </a>
+          <% } %>
+        </div>
+      </header>
+
+      <div class="company-body">
+        <div class="company-side">
+          <section class="task-panel" aria-labelledby="details-title">
+            <h2 class="chat-title" id="details-title">Details</h2>
+            <dl class="company-details">
+              <div>
+                <dt>Location</dt>
+                <dd>
+                  <% if (!company.address) { %>
+                    <span class="sheet-muted">No address yet.</span>
+                  <% } else { %>
+                    <%= company.address %>
+                    <% if (company.lat === null) { %><small class="company-warning">Not found on the map: try a more precise address.</small><% } %>
+                  <% } %>
+                </dd>
+              </div>
+              <div>
+                <dt>Website</dt>
+                <dd>
+                  <% if (company.website) { %>
+                    <a class="sheet-plain-link" href="<%= company.website %>" target="_blank" rel="noopener noreferrer"><%= company.website %></a>
+                  <% } else { %>
+                    <span class="sheet-muted">—</span>
+                  <% } %>
+                </dd>
+              </div>
+              <div>
+                <dt>Notes</dt>
+                <dd class="company-notes"><% if (company.notes) { %><%= company.notes %><% } else { %><span class="sheet-muted">No notes yet. Use Edit to add the role, the stack, the next steps…</span><% } %></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="task-panel" aria-labelledby="contacts-title">
+            <h2 class="chat-title" id="contacts-title">
+              Contacts
+              <span class="chat-count"><%= company.contacts.length %></span>
+            </h2>
+            <% if (company.contacts.length === 0) { %>
+              <p class="task-panel-empty">No contacts for this company.</p>
+            <% } else { %>
+              <ul class="company-contacts" role="list">
+                <% company.contacts.forEach(function (contact) { %>
+                  <li>
+                    <button type="button" class="contact-link" data-contact-id="<%= contact.id %>" aria-haspopup="dialog"><%= contact.name %></button>
+                    <span class="company-contact-info">
+                      <% if (contact.email) { %><a class="sheet-plain-link" href="mailto:<%= contact.email %>"><%= contact.email %></a><% } %>
+                      <% if (contact.phone) { %><a class="sheet-plain-link" href="tel:<%= contact.phone.replace(/[^0-9+]/g, "") %>"><%= contact.phone %></a><% } %>
+                      <% if (!contact.email && !contact.phone) { %><span class="sheet-muted">No email or phone yet</span><% } %>
+                    </span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
+            <form class="task-panel-add" method="post" action="/alternance/contacts">
+              <input type="hidden" name="company_id" value="<%= company.id %>">
+              <input type="hidden" name="back" value="<%= back %>">
+              <input type="hidden" name="open" value="1">
+              <label class="visually-hidden" for="company-contact-input">New contact</label>
+              <input class="field-input" id="company-contact-input" type="text" name="name" required maxlength="120" placeholder="New contact…" autocomplete="off">
+              <button type="submit" class="btn btn-ghost" aria-label="Add contact" title="Add contact">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <section class="task-panel company-map-panel" aria-labelledby="map-title">
+          <h2 class="chat-title" id="map-title">Map</h2>
+          <% if (points.length) { %>
+            <div class="company-map company-map-md" data-points="map-data" data-single role="region" aria-label="Location of <%= company.name %>"></div>
+            <script type="application/json" id="map-data"><%- JSON.stringify(points).replace(/</g, "\\u003c") %></script>
+          <% } else { %>
+            <p class="task-panel-empty">
+              <%= company.address ? "This address could not be found on the map." : "Add an address to see the company on the map." %>
+            </p>
+          <% } %>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="modal" id="company-dialog" aria-labelledby="company-dialog-title">
+    <form class="modal-form" method="post" action="/alternance/companies/<%= company.id %>">
+      <h2 class="modal-title" id="company-dialog-title">Edit company</h2>
+
+      <label class="field">
+        <span class="field-label">Name</span>
+        <input class="field-input" type="text" name="name" required maxlength="120" autocomplete="off" value="<%= company.name %>">
+      </label>
+
+      <div class="field">
+        <span class="field-label">Sector</span>
+        <%- include("components/sector-picker", { sectors, selected: company.sectors }) %>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Location <span class="field-optional">(optional)</span></span>
+        <%- include("components/address-input", { value: company.address, id: "company-address" }) %>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Website <span class="field-optional">(optional)</span></span>
+        <input class="field-input" type="url" name="website" maxlength="500" pattern="https?://.+" placeholder="https://company.com" autocomplete="off" value="<%= company.website %>">
+      </label>
+
+      <label class="field">
+        <span class="field-label">Notes <span class="field-optional">(optional)</span></span>
+        <textarea class="field-input" name="notes" rows="5" maxlength="5000" placeholder="Role, tech stack, application status, next steps…"><%= company.notes %></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="company-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <%- include("components/contact-dialog", { contacts, companies, back }) %>
+
+  <% if (points.length) { %>
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="/company-map.js"></script>
+  <% } %>
+  <script>
+    const companyDialog = document.getElementById("company-dialog")
+    document.getElementById("company-edit-open").addEventListener("click", function () {
+      companyDialog.querySelector("form").reset()
+      companyDialog.showModal()
+    })
+    document.getElementById("company-cancel").addEventListener("click", function () { companyDialog.close() })
+    companyDialog.addEventListener("click", function (event) { if (event.target === companyDialog) companyDialog.close() })
+
+    document.getElementById("company-delete-form").addEventListener("submit", function (event) {
+      if (!confirm("Delete this company? Its contacts are kept, without a company.")) event.preventDefault()
+    })
+  </script>
+</body>
+</html>
