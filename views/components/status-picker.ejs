@@ -1,0 +1,33 @@
+<%
+/*
+  Statut d'un élément, à changer depuis un menu (static/statuses.js le place et le ferme).
+      include("components/status-picker", { status, statuses, scope: "project", action: "/projects/my-project/status", back: "" })
+  Choisir un statut envoie le formulaire (POST action, status_id = "" pour aucun statut).
+  back (facultatif) : page où revenir ensuite.
+  "Edit statuses…" ouvre la fenêtre des statuts de la liste (components/status-dialog, à inclure dans la page).
+*/
+%>
+<details class="status-picker">
+  <summary class="status-pill<%= status ? "" : " is-empty" %>"<% if (status) { %> style="--status: <%= status.color %>"<% } %> title="Change the status">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span class="status-name"><%= status ? status.name : "No status" %></span>
+    <svg class="status-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 9l6 6 6-6"/>
+    </svg>
+  </summary>
+  <form class="status-menu" method="post" action="<%= action %>">
+    <% if (typeof back !== "undefined" && back) { %><input type="hidden" name="back" value="<%= back %>"><% } %>
+    <% statuses.forEach(function (option) { %>
+      <button type="submit" class="status-option<%= status && status.id === option.id ? " is-current" : "" %>" name="status_id" value="<%= option.id %>">
+        <span class="status-dot" style="--status: <%= option.color %>" aria-hidden="true"></span>
+        <%= option.name %>
+      </button>
+    <% }) %>
+    <button type="submit" class="status-option<%= status ? "" : " is-current" %>" name="status_id" value="">
+      <span class="status-dot is-none" aria-hidden="true"></span>
+      No status
+    </button>
+    <button type="button" class="status-option status-manage" data-status-scope="<%= scope %>">Edit statuses…</button>
+  </form>
+</details>
+<script type="module" src="/statuses.js"></script>

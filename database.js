@@ -1,9 +1,58 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 
+import { hostName } from './src/urls.js'
+
 mkdirSync("data", { recursive: true })
 
 const db = new DatabaseSync("data/intranet.db")
+
+/* ===== Migrations ===== */
+
+/*
+  La structure de la base évolue avec l'intranet sans toucher aux données déjà là :
+  on ajoute des tables et des colonnes (vides ou à leur valeur par défaut), on ne supprime rien.
+  Avant la première modification d'une base qui contient déjà des données, une copie en est faite
+  dans data/backups/ (à garder ou à supprimer à la main).
+*/
+const isNewDatabase = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table'").get()
+let backedUp = false
+
+function backupBeforeMigration() {
+  if (isNewDatabase || backedUp) return
+  mkdirSync("data/backups", { recursive: true })
+  const file = `data/backups/intranet-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.db`
+  db.exec(`VACUUM INTO '${file}'`)
+  backedUp = true
+  console.log(`Database copied to ${file} before updating its structure.`)
+}
+
+function tableExists(name) {
+  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)
+}
+
+// Ajoute une colonne si elle manque : les lignes déjà là reçoivent sa valeur par défaut.
+function addColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (columns.some(function (existing) { return existing.name === column })) return
+  backupBeforeMigration()
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+}
+
+// Exécute work() en une seule transaction : tout est enregistré, ou rien en cas d'erreur.
+function transaction(work) {
+  db.exec("BEGIN")
+  try {
+    const result = work()
+    db.exec("COMMIT")
+    return result
+  } catch (error) {
+    db.exec("ROLLBACK")
+    throw error
+  }
+}
+
+/* ===== Desktop ===== */
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS desktop_links (
@@ -55,6 +104,106 @@ export function deleteDesktopLink(id) {
   return db.prepare("DELETE FROM desktop_links WHERE id = ?").run(id).changes > 0
 }
 
+/* ===== Statuts (projets, tâches, entreprises) ===== */
+
+/*
+  Chaque liste a ses propres statuts (nom + couleur), que l'on crée, modifie, réordonne et supprime
+  depuis l'application : "project" pour les projets, "task" pour les tâches, "company" pour l'Alternance.
+  Un élément a un statut ou aucun (status_id NULL : c'est le cas de tout ce qui existait avant).
+*/
+const STATUS_TABLES = { project: "projects", task: "tasks", company: "companies" }
+export const STATUS_SCOPES = Object.keys(STATUS_TABLES)
+export const MAX_STATUSES = 30
+
+// Statuts créés avec la table, à modifier ensuite depuis l'application.
+const DEFAULT_STATUSES = {
+  project: [["Idea", "#9a8cff"], ["In progress", "#5b9dff"], ["On hold", "#ffb86b"], ["Done", "#5fd08f"]],
+  task: [["To do", "#9a8cff"], ["In progress", "#5b9dff"], ["Blocked", "#ff7a8a"]],
+  company: [["To contact", "#9a8cff"], ["Applied", "#5b9dff"], ["Interview", "#ffb86b"], ["Offer", "#5fd08f"], ["Rejected", "#ff7a8a"]],
+}
+
+if (!tableExists("statuses")) {
+  backupBeforeMigration()
+  transaction(function () {
+    db.exec(`
+      CREATE TABLE statuses (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        scope    TEXT NOT NULL,      -- "project" | "task" | "company"
+        name     TEXT NOT NULL,
+        color    TEXT NOT NULL,      -- "#rrggbb"
+        position INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX statuses_scope ON statuses(scope, position);
+    `)
+    const insert = db.prepare("INSERT INTO statuses (scope, name, color, position) VALUES (?, ?, ?, ?)")
+    Object.entries(DEFAULT_STATUSES).forEach(function ([scope, statuses]) {
+      statuses.forEach(function ([name, color], position) { insert.run(scope, name, color, position) })
+    })
+  })
+}
+
+// Statuts d'une liste, dans l'ordre choisi, avec le nombre d'éléments qui les ont (used).
+export function getStatuses(scope) {
+  return db.prepare(`
+    SELECT s.id, s.name, s.color, (SELECT COUNT(*) FROM ${STATUS_TABLES[scope]} WHERE status_id = s.id) AS used
+    FROM statuses s
+    WHERE s.scope = ?
+    ORDER BY s.position, s.id
+  `).all(scope)
+}
+
+export function getStatus(scope, id) {
+  return db.prepare("SELECT id, name, color FROM statuses WHERE scope = ? AND id = ?").get(scope, id)
+}
+
+export function addStatus(scope, name, color) {
+  const { next } = db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS next FROM statuses WHERE scope = ?").get(scope)
+  return Number(db.prepare("INSERT INTO statuses (scope, name, color, position) VALUES (?, ?, ?, ?)")
+    .run(scope, name, color, next).lastInsertRowid)
+}
+
+export function updateStatus(scope, id, name, color) {
+  return db.prepare("UPDATE statuses SET name = ?, color = ? WHERE scope = ? AND id = ?")
+    .run(name, color, scope, id).changes > 0
+}
+
+// Monte (offset -1) ou descend (offset 1) un statut d'un cran dans sa liste.
+export function moveStatus(scope, id, offset) {
+  const ids = db.prepare("SELECT id FROM statuses WHERE scope = ? ORDER BY position, id").all(scope)
+    .map(function (status) { return status.id })
+  const from = ids.indexOf(id)
+  const to = from + offset
+  if (from === -1) return false
+  if (to < 0 || to >= ids.length) return true
+  ;[ids[from], ids[to]] = [ids[to], ids[from]]
+
+  const setPosition = db.prepare("UPDATE statuses SET position = ? WHERE id = ?")
+  transaction(function () {
+    ids.forEach(function (statusId, position) { setPosition.run(position, statusId) })
+  })
+  return true
+}
+
+// Les éléments qui avaient ce statut n'en ont plus.
+export function deleteStatus(scope, id) {
+  if (!getStatus(scope, id)) return false
+  return transaction(function () {
+    db.prepare(`UPDATE ${STATUS_TABLES[scope]} SET status_id = NULL WHERE status_id = ?`).run(id)
+    return db.prepare("DELETE FROM statuses WHERE scope = ? AND id = ?").run(scope, id).changes > 0
+  })
+}
+
+// statusId : un statut de la liste (vérifié par l'appelant), ou null pour aucun.
+export function setItemStatus(scope, itemId, statusId) {
+  return db.prepare(`UPDATE ${STATUS_TABLES[scope]} SET status_id = ? WHERE id = ?`).run(statusId, itemId).changes > 0
+}
+
+// Colonnes status_name / status_color d'une jointure -> status = { id, name, color }, ou null.
+function withStatus(row) {
+  const { status_name, status_color, ...rest } = row
+  return { ...rest, status: status_name == null ? null : { id: row.status_id, name: status_name, color: status_color } }
+}
+
 /* ===== Projets ===== */
 
 db.exec(`
@@ -65,7 +214,7 @@ db.exec(`
     name        TEXT NOT NULL,
     slug        TEXT NOT NULL UNIQUE,
     description TEXT NOT NULL DEFAULT '',
-    link        TEXT NOT NULL DEFAULT '',
+    link        TEXT NOT NULL DEFAULT '', -- ancien lien unique, remplacé par project_links (gardé tel quel)
     logo        TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -80,16 +229,36 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS project_updates_project ON project_updates(project_id);
 `)
 
-// Projet archivé : date d'archivage (NULL = actif), ajoutée après coup.
-const projectColumns = db.prepare("PRAGMA table_info(projects)").all()
-if (!projectColumns.some(function (column) { return column.name === "archived_at" })) {
-  db.exec("ALTER TABLE projects ADD COLUMN archived_at TEXT")
-}
+// Colonnes ajoutées après coup :
+// date d'archivage (NULL = actif), images jointes aux messages (liste JSON de noms de fichiers), statut.
+addColumn("projects", "archived_at", "TEXT")
+addColumn("project_updates", "images", "TEXT NOT NULL DEFAULT '[]'")
+addColumn("projects", "status_id", "INTEGER REFERENCES statuses(id) ON DELETE SET NULL")
 
-// Images jointes aux messages (liste JSON de noms de fichiers), ajoutée après coup.
-const updateColumns = db.prepare("PRAGMA table_info(project_updates)").all()
-if (!updateColumns.some(function (column) { return column.name === "images" })) {
-  db.exec("ALTER TABLE project_updates ADD COLUMN images TEXT NOT NULL DEFAULT '[]'")
+/*
+  Liens externes d'un projet (nom + adresse), dans l'ordre choisi.
+  icon = favicon du site (voir src/favicons.js) : NULL = pas encore cherché, "" = aucun, sinon le fichier.
+  À la création de la table, l'ancien lien unique de chaque projet (projects.link) y est recopié.
+*/
+if (!tableExists("project_links")) {
+  backupBeforeMigration()
+  transaction(function () {
+    db.exec(`
+      CREATE TABLE project_links (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        label      TEXT NOT NULL,
+        url        TEXT NOT NULL,
+        icon       TEXT,
+        position   INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX project_links_project ON project_links(project_id);
+    `)
+    const insert = db.prepare("INSERT INTO project_links (project_id, label, url) VALUES (?, ?, ?)")
+    db.prepare("SELECT id, link FROM projects WHERE link <> ''").all().forEach(function (project) {
+      insert.run(project.id, hostName(project.link), project.link)
+    })
+  })
 }
 
 // "Mon Projet Été" -> "mon-projet-ete", rendu unique en ajoutant -2, -3...
@@ -109,44 +278,109 @@ function uniqueProjectSlug(name) {
 
 export function getProjects() {
   return db.prepare(`
-    SELECT p.id, p.name, p.slug, p.description, p.link, p.logo, p.created_at, p.archived_at,
+    SELECT p.id, p.name, p.slug, p.description, p.logo, p.created_at, p.archived_at,
+           p.status_id, s.name AS status_name, s.color AS status_color,
            COUNT(u.id) AS update_count,
            MAX(u.created_at) AS last_update
     FROM projects p
+    LEFT JOIN statuses s ON s.id = p.status_id
     LEFT JOIN project_updates u ON u.project_id = p.id
     GROUP BY p.id
     ORDER BY COALESCE(MAX(u.created_at), p.created_at) DESC
-  `).all()
+  `).all().map(withStatus)
 }
 
+const PROJECT = `
+  SELECT p.*, s.name AS status_name, s.color AS status_color
+  FROM projects p
+  LEFT JOIN statuses s ON s.id = p.status_id
+`
+
 export function getProjectById(id) {
-  return db.prepare("SELECT * FROM projects WHERE id = ?").get(id)
+  const row = db.prepare(`${PROJECT} WHERE p.id = ?`).get(id)
+  return row && withStatus(row)
 }
 
 export function getProjectBySlug(slug) {
-  return db.prepare("SELECT * FROM projects WHERE slug = ?").get(slug)
+  const row = db.prepare(`${PROJECT} WHERE p.slug = ?`).get(slug)
+  return row && withStatus(row)
 }
 
-export function addProject(name, description, link, logo) {
-  const slug = uniqueProjectSlug(name)
-  db.prepare("INSERT INTO projects (name, slug, description, link, logo) VALUES (?, ?, ?, ?, ?)")
-    .run(name, slug, description, link, logo)
-  return slug
+export function getProjectLinks(projectId) {
+  return db.prepare("SELECT id, label, url, icon FROM project_links WHERE project_id = ? ORDER BY position, id")
+    .all(projectId)
+}
+
+export function getProjectLink(id) {
+  return db.prepare("SELECT id, url, icon FROM project_links WHERE id = ?").get(id)
+}
+
+// Enregistre l'icône trouvée, si le lien a toujours la même adresse et pas encore d'icône.
+export function setProjectLinkIcon(id, url, icon) {
+  return db.prepare("UPDATE project_links SET icon = ? WHERE id = ? AND url = ? AND icon IS NULL")
+    .run(icon, id, url).changes > 0
+}
+
+/*
+  Remplace les liens d'un projet par links = [{ id, label, url }] (id null = nouveau lien), dans cet ordre.
+  Un lien gardé dont l'adresse change perd son icône (elle sera recherchée).
+  Renvoie les icônes devenues inutiles (à effacer du disque).
+*/
+function saveProjectLinks(projectId, links) {
+  const existing = new Map(db.prepare("SELECT id, url, icon FROM project_links WHERE project_id = ?").all(projectId)
+    .map(function (link) { return [link.id, link] }))
+  const update = db.prepare("UPDATE project_links SET label = ?, url = ?, icon = ?, position = ? WHERE id = ?")
+  const insert = db.prepare("INSERT INTO project_links (project_id, label, url, position) VALUES (?, ?, ?, ?)")
+  const obsolete = []
+
+  links.forEach(function (link, position) {
+    const current = existing.get(link.id)
+    if (!current) return insert.run(projectId, link.label, link.url, position)
+    existing.delete(link.id)
+    const sameUrl = current.url === link.url
+    if (!sameUrl && current.icon) obsolete.push(current.icon)
+    update.run(link.label, link.url, sameUrl ? current.icon : null, position, current.id)
+  })
+
+  // Liens retirés du formulaire.
+  const remove = db.prepare("DELETE FROM project_links WHERE id = ?")
+  existing.forEach(function (link) {
+    remove.run(link.id)
+    if (link.icon) obsolete.push(link.icon)
+  })
+  return obsolete
+}
+
+// fields = { name, description, logo, statusId } ; links : voir saveProjectLinks. Renvoie le slug.
+export function addProject(fields, links) {
+  return transaction(function () {
+    const slug = uniqueProjectSlug(fields.name)
+    const id = Number(db.prepare("INSERT INTO projects (name, slug, description, logo, status_id) VALUES (?, ?, ?, ?, ?)")
+      .run(fields.name, slug, fields.description, fields.logo, fields.statusId).lastInsertRowid)
+    saveProjectLinks(id, links)
+    return slug
+  })
 }
 
 // Le slug ne change pas : les liens vers le projet restent valides après un renommage.
-export function updateProject(id, name, description, link, logo) {
-  return db.prepare("UPDATE projects SET name = ?, description = ?, link = ?, logo = ? WHERE id = ?")
-    .run(name, description, link, logo, id).changes > 0
+// links undefined : les liens ne changent pas. Renvoie les icônes de liens devenues inutiles (à effacer du disque).
+export function updateProject(id, fields, links) {
+  return transaction(function () {
+    db.prepare("UPDATE projects SET name = ?, description = ?, logo = ?, status_id = ? WHERE id = ?")
+      .run(fields.name, fields.description, fields.logo, fields.statusId, id)
+    return links === undefined ? [] : saveProjectLinks(id, links)
+  })
 }
 
-// Supprime le projet et son fil de suivi (ses tâches passent en "No project").
-// Renvoie les fichiers à effacer du disque { logo, images }, ou null si le projet n'existe pas.
+// Supprime le projet, son fil de suivi et ses liens (ses tâches passent en "No project").
+// Renvoie les fichiers à effacer du disque { logo, images, icons }, ou null si le projet n'existe pas.
 export function deleteProject(id) {
   const images = db.prepare("SELECT images FROM project_updates WHERE project_id = ?").all(id)
     .flatMap(function (update) { return JSON.parse(update.images) })
+  const icons = db.prepare("SELECT icon FROM project_links WHERE project_id = ? AND icon <> ''").all(id)
+    .map(function (link) { return link.icon })
   const row = db.prepare("DELETE FROM projects WHERE id = ? RETURNING logo").get(id)
-  return row ? { logo: row.logo, images } : null
+  return row ? { logo: row.logo, images, icons } : null
 }
 
 export function setProjectArchived(id, archived) {
@@ -169,19 +403,14 @@ export function getProjectUpdates(projectId) {
 // taskId (optionnel) : le message est la preuve que cette tâche est faite, elle est donc terminée
 // (cochée si c'est une tâche simple, tous ses jalons cochés sinon).
 export function addProjectUpdate(projectId, message, images, taskId = null) {
-  db.exec("BEGIN")
-  try {
+  transaction(function () {
     db.prepare("INSERT INTO project_updates (project_id, message, images, task_id) VALUES (?, ?, ?, ?)")
       .run(projectId, message, JSON.stringify(images), taskId)
     if (taskId !== null) {
       db.prepare("UPDATE tasks SET completed = 1 WHERE id = ?").run(taskId)
       db.prepare("UPDATE subtasks SET done = 1 WHERE task_id = ?").run(taskId)
     }
-    db.exec("COMMIT")
-  } catch (error) {
-    db.exec("ROLLBACK")
-    throw error
-  }
+  })
 }
 
 // Renvoie les images du message supprimé (à effacer du disque), ou null s'il n'existe pas.
@@ -213,19 +442,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS subtasks_task ON subtasks(task_id);
 `)
 
-// Tâche simple (sans jalons) : cochée comme faite directement. Colonne ajoutée après coup.
-const taskColumns = db.prepare("PRAGMA table_info(tasks)").all()
-if (!taskColumns.some(function (column) { return column.name === "completed" })) {
-  db.exec("ALTER TABLE tasks ADD COLUMN completed INTEGER NOT NULL DEFAULT 0")
-}
-
-// Message du fil lié à une tâche : il sert de preuve que la tâche est terminée. Ajoutée après coup.
-if (!db.prepare("PRAGMA table_info(project_updates)").all().some(function (column) { return column.name === "task_id" })) {
-  db.exec("ALTER TABLE project_updates ADD COLUMN task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL")
-}
+// Colonnes ajoutées après coup :
+// tâche simple (sans jalons) cochée comme faite, statut,
+// et message du fil lié à une tâche (il sert de preuve qu'elle est terminée).
+addColumn("tasks", "completed", "INTEGER NOT NULL DEFAULT 0")
+addColumn("tasks", "status_id", "INTEGER REFERENCES statuses(id) ON DELETE SET NULL")
+addColumn("project_updates", "task_id", "INTEGER REFERENCES tasks(id) ON DELETE SET NULL")
 
 const TASK_SUMMARY = `
   SELECT t.id, t.title, t.project_id, p.name AS project_name, p.slug AS project_slug,
+         t.status_id, st.name AS status_name, st.color AS status_color,
          COUNT(s.id) AS total, COALESCE(SUM(s.done), 0) AS done,
          t.completed,
          -- Une tâche est archivée quand tous ses jalons sont faits (et le redevient active sinon).
@@ -233,11 +459,12 @@ const TASK_SUMMARY = `
          CASE WHEN COUNT(s.id) > 0 THEN SUM(s.done) = COUNT(s.id) ELSE t.completed END AS archived
   FROM tasks t
   LEFT JOIN projects p ON p.id = t.project_id
+  LEFT JOIN statuses st ON st.id = t.status_id
   LEFT JOIN subtasks s ON s.task_id = t.id
 `
 
-function withArchivedFlag(task) {
-  return { ...task, completed: task.completed === 1, archived: task.archived === 1 }
+function readTask(row) {
+  return withStatus({ ...row, completed: row.completed === 1, archived: row.archived === 1 })
 }
 
 // Tâches avec leur progression : celles en cours d'abord, les plus récentes en haut.
@@ -249,14 +476,14 @@ export function getTasks(projectId) {
     ${TASK_SUMMARY} ${where}
     GROUP BY t.id
     ORDER BY archived, t.created_at DESC, t.id DESC
-  `).all(...params).map(withArchivedFlag)
+  `).all(...params).map(readTask)
 }
 
 // Une tâche avec ses jalons, ou undefined.
 export function getTask(id) {
   const row = db.prepare(`${TASK_SUMMARY} WHERE t.id = ? GROUP BY t.id`).get(id)
   if (!row) return undefined
-  const task = withArchivedFlag(row)
+  const task = readTask(row)
   task.subtasks = db.prepare("SELECT id, title, done FROM subtasks WHERE task_id = ? ORDER BY position, id")
     .all(id)
     .map(function (subtask) { return { ...subtask, done: subtask.done === 1 } })
@@ -331,7 +558,20 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS contacts_company ON contacts(company_id);
+
+  -- Fil de suivi d'une entreprise (messages façon ticket GLPI, comme pour les projets)
+  CREATE TABLE IF NOT EXISTS company_updates (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    message    TEXT NOT NULL,
+    images     TEXT NOT NULL DEFAULT '[]', -- liste JSON de noms de fichiers
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS company_updates_company ON company_updates(company_id);
 `)
+
+// Statut de l'entreprise, ajouté après coup.
+addColumn("companies", "status_id", "INTEGER REFERENCES statuses(id) ON DELETE SET NULL")
 
 // Tous les contacts, avec le nom de leur entreprise, rangés par entreprise puis par nom.
 export function getContacts() {
@@ -347,54 +587,58 @@ export function getContact(id) {
   return db.prepare("SELECT id, company_id, name, email, phone FROM contacts WHERE id = ?").get(id)
 }
 
+const COMPANY = `
+  SELECT c.*, s.name AS status_name, s.color AS status_color
+  FROM companies c
+  LEFT JOIN statuses s ON s.id = c.status_id
+`
+
 function companyWithContacts(row, contacts) {
-  return {
+  return withStatus({
     ...row,
     sectors: JSON.parse(row.sectors),
     contacts: contacts.filter(function (contact) { return contact.company_id === row.id }),
-  }
+  })
 }
 
 // Entreprises dans l'ordre où elles ont été ajoutées (comme les lignes d'un tableur), avec leurs contacts.
 export function getCompanies() {
   const contacts = getContacts()
-  return db.prepare("SELECT * FROM companies ORDER BY id").all()
+  return db.prepare(`${COMPANY} ORDER BY c.id`).all()
     .map(function (row) { return companyWithContacts(row, contacts) })
 }
 
 export function getCompany(id) {
-  const row = db.prepare("SELECT * FROM companies WHERE id = ?").get(id)
+  const row = db.prepare(`${COMPANY} WHERE c.id = ?`).get(id)
   return row ? companyWithContacts(row, getContacts()) : undefined
 }
 
-// fields = { name, sectors, address, lat, lng, website, notes }
+// fields = { name, sectors, address, lat, lng, website, notes, statusId }
 // contactName (optionnel) : crée aussi un contact lié à l'entreprise.
 export function addCompany(fields, contactName) {
-  db.exec("BEGIN")
-  try {
+  return transaction(function () {
     const id = Number(db.prepare(`
-      INSERT INTO companies (name, sectors, address, lat, lng, website, notes) VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(fields.name, JSON.stringify(fields.sectors), fields.address, fields.lat, fields.lng, fields.website, fields.notes)
-      .lastInsertRowid)
+      INSERT INTO companies (name, sectors, address, lat, lng, website, notes, status_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(fields.name, JSON.stringify(fields.sectors), fields.address, fields.lat, fields.lng, fields.website, fields.notes,
+      fields.statusId).lastInsertRowid)
     if (contactName) db.prepare("INSERT INTO contacts (company_id, name) VALUES (?, ?)").run(id, contactName)
-    db.exec("COMMIT")
     return id
-  } catch (error) {
-    db.exec("ROLLBACK")
-    throw error
-  }
+  })
 }
 
 export function updateCompany(id, fields) {
   return db.prepare(`
-    UPDATE companies SET name = ?, sectors = ?, address = ?, lat = ?, lng = ?, website = ?, notes = ? WHERE id = ?
-  `).run(fields.name, JSON.stringify(fields.sectors), fields.address, fields.lat, fields.lng, fields.website, fields.notes, id)
-    .changes > 0
+    UPDATE companies SET name = ?, sectors = ?, address = ?, lat = ?, lng = ?, website = ?, notes = ?, status_id = ? WHERE id = ?
+  `).run(fields.name, JSON.stringify(fields.sectors), fields.address, fields.lat, fields.lng, fields.website, fields.notes,
+    fields.statusId, id).changes > 0
 }
 
-// Ses contacts sont gardés, sans entreprise.
+// Ses contacts sont gardés, sans entreprise ; son fil de suivi est supprimé.
+// Renvoie les images du fil (à effacer du disque), ou null si l'entreprise n'existe pas.
 export function deleteCompany(id) {
-  return db.prepare("DELETE FROM companies WHERE id = ?").run(id).changes > 0
+  const images = db.prepare("SELECT images FROM company_updates WHERE company_id = ?").all(id)
+    .flatMap(function (update) { return JSON.parse(update.images) })
+  return db.prepare("DELETE FROM companies WHERE id = ?").run(id).changes > 0 ? images : null
 }
 
 // Entreprise du même nom (sans tenir compte des majuscules), pour l'import.
@@ -403,23 +647,23 @@ export function findCompanyByName(name) {
 }
 
 /*
-  Import du tableau, tout ou rien. entries = [{ name, sectors, address, lat, lng, contacts }]
+  Import du tableau, tout ou rien. entries = [{ name, sectors, address, lat, lng, statusId, contacts }]
   - Nouvelle entreprise : ajoutée, avec ses contacts.
-  - Entreprise déjà là (même nom) : mise à jour. sectors / address à null = cellule vide, on garde l'existant.
-    Ses contacts absents sont ajoutés ; aucun contact n'est supprimé.
+  - Entreprise déjà là (même nom) : mise à jour. sectors / address / statusId à null = cellule vide
+    (ou statut inconnu), on garde l'existant. Ses contacts absents sont ajoutés ; aucun contact n'est supprimé.
   Renvoie { added, updated } (nombre d'entreprises).
 */
 export function importCompanies(entries) {
-  const insertCompany = db.prepare("INSERT INTO companies (name, sectors, address, lat, lng) VALUES (?, ?, ?, ?, ?)")
+  const insertCompany = db.prepare("INSERT INTO companies (name, sectors, address, lat, lng, status_id) VALUES (?, ?, ?, ?, ?, ?)")
   const setSectors = db.prepare("UPDATE companies SET sectors = ? WHERE id = ?")
   const setAddress = db.prepare("UPDATE companies SET address = ?, lat = ?, lng = ? WHERE id = ?")
+  const setStatus = db.prepare("UPDATE companies SET status_id = ? WHERE id = ?")
   const contactNames = db.prepare("SELECT name FROM contacts WHERE company_id = ?")
   const insertContact = db.prepare("INSERT INTO contacts (company_id, name) VALUES (?, ?)")
   const added = new Set()
   const updated = new Set()
 
-  db.exec("BEGIN")
-  try {
+  transaction(function () {
     entries.forEach(function (entry) {
       const existing = findCompanyByName(entry.name)
       let id
@@ -434,9 +678,13 @@ export function importCompanies(entries) {
           setAddress.run(entry.address, entry.lat, entry.lng, id)
           updated.add(id)
         }
+        if (entry.statusId !== null && entry.statusId !== existing.status_id) {
+          setStatus.run(entry.statusId, id)
+          updated.add(id)
+        }
       } else {
-        id = Number(insertCompany.run(entry.name, JSON.stringify(entry.sectors ?? []), entry.address ?? "", entry.lat, entry.lng)
-          .lastInsertRowid)
+        id = Number(insertCompany.run(entry.name, JSON.stringify(entry.sectors ?? []), entry.address ?? "", entry.lat, entry.lng,
+          entry.statusId).lastInsertRowid)
         added.add(id)
       }
 
@@ -448,11 +696,7 @@ export function importCompanies(entries) {
         updated.add(id)
       })
     })
-    db.exec("COMMIT")
-  } catch (error) {
-    db.exec("ROLLBACK")
-    throw error
-  }
+  })
   added.forEach(function (id) { updated.delete(id) })
   return { added: added.size, updated: updated.size }
 }
@@ -469,6 +713,24 @@ export function updateContact(id, companyId, name, email, phone) {
 
 export function deleteContact(id) {
   return db.prepare("DELETE FROM contacts WHERE id = ?").run(id).changes > 0
+}
+
+export function getCompanyUpdates(companyId) {
+  return db.prepare("SELECT id, message, images, created_at FROM company_updates WHERE company_id = ? ORDER BY created_at, id")
+    .all(companyId)
+    .map(function (update) { return { ...update, images: JSON.parse(update.images) } })
+}
+
+export function addCompanyUpdate(companyId, message, images) {
+  db.prepare("INSERT INTO company_updates (company_id, message, images) VALUES (?, ?, ?)")
+    .run(companyId, message, JSON.stringify(images))
+}
+
+// Renvoie les images du message supprimé (à effacer du disque), ou null s'il n'existe pas.
+export function deleteCompanyUpdate(companyId, updateId) {
+  const row = db.prepare("DELETE FROM company_updates WHERE id = ? AND company_id = ? RETURNING images")
+    .get(updateId, companyId)
+  return row ? JSON.parse(row.images) : null
 }
 
 /* ===== Statistiques (page Desktop) ===== */

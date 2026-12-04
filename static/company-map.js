@@ -1,17 +1,18 @@
 /*
   Cartes des entreprises (Leaflet, chargé avant ce script : variable globale L).
       <div class="company-map" data-points="map-data" [data-single]></div>
-      <script type="application/json" id="map-data">[{ id, name, sectors, address, lat, lng, contacts }]</script>
+      <script type="application/json" id="map-data">[{ id, name, status, sectors, address, lat, lng, contacts }]</script>
   - Onglet Map : cadré sur Montpellier et ses alentours (on dézoome pour voir les entreprises plus loin) ;
     au survol d'un point, les détails de l'entreprise ; au clic, sa fiche.
-  - Fiche d'une entreprise (data-single) : un seul point, déjà sur la bonne page.
+  - Fiche d'une entreprise (data-single) : un seul point, déjà sur la bonne page ; ses détails au survol
+    (la carte est petite et ils sont déjà dans le panneau Details).
 */
 
 // Fond de carte OpenStreetMap (clair), assombri en CSS pour suivre le thème (.company-map .leaflet-tile-pane).
 const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-// Vue par défaut de l'onglet Map : Montpellier et alentours (Sète, Lunel, Pic Saint-Loup…).
-const MONTPELLIER = { center: [43.61, 3.88], zoom: 10 }
+// Vue par défaut de l'onglet Map : Montpellier et ses alentours proches.
+const MONTPELLIER = { center: [43.61, 3.88], zoom: 11 }
 
 document.querySelectorAll(".company-map").forEach(function (element) {
   const companies = JSON.parse(document.getElementById(element.dataset.points).textContent)
@@ -31,7 +32,6 @@ document.querySelectorAll(".company-map").forEach(function (element) {
       className: "map-tooltip",
       direction: "top",
       offset: [0, -12],
-      permanent: single,
     })
     if (!single) {
       marker.on("click", function () { location.href = `/alternance/companies/${company.id}` })
@@ -51,6 +51,18 @@ function details(company) {
   name.className = "map-tooltip-name"
   name.textContent = company.name
   box.append(name)
+
+  if (company.status) {
+    const pill = document.createElement("span")
+    pill.className = "status-pill"
+    pill.style.setProperty("--status", company.status.color)
+    const dot = document.createElement("span")
+    dot.className = "status-dot"
+    const label = document.createElement("span")
+    label.textContent = company.status.name
+    pill.append(dot, label)
+    box.append(pill)
+  }
 
   if (company.sectors.length) {
     const chips = document.createElement("span")

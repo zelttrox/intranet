@@ -16,11 +16,14 @@
       <div class="tasks-toolbar">
         <%- include("components/filter-tabs", { base: view === "graph" ? "/tasks?view=graph" : "/tasks", filter, counts }) %>
 
-        <nav class="filter-tabs" aria-label="View">
-          <% [{ id: "list", label: "List", href: "/tasks" }, { id: "graph", label: "Graph", href: "/tasks?view=graph" }].forEach(function (tab) { %>
-            <a class="filter-tab<%= view === tab.id ? " is-active" : "" %>" href="<%= tab.href %><%= filter === "archived" ? (tab.id === "graph" ? "&" : "?") + "filter=archived" : "" %>"<%- view === tab.id ? ' aria-current="page"' : "" %>><%= tab.label %></a>
-          <% }) %>
-        </nav>
+        <div class="toolbar-group">
+          <%- include("components/statuses-button", { scope: "task" }) %>
+          <nav class="filter-tabs" aria-label="View">
+            <% [{ id: "list", label: "List", href: "/tasks" }, { id: "graph", label: "Graph", href: "/tasks?view=graph" }].forEach(function (tab) { %>
+              <a class="filter-tab<%= view === tab.id ? " is-active" : "" %>" href="<%= tab.href %><%= filter === "archived" ? (tab.id === "graph" ? "&" : "?") + "filter=archived" : "" %>"<%- view === tab.id ? ' aria-current="page"' : "" %>><%= tab.label %></a>
+            <% }) %>
+          </nav>
+        </div>
       </div>
 
       <% if (filter === "active") { %>
@@ -61,6 +64,7 @@
     </main>
   </div>
 
-  <%- include("components/task-dialog", { projects }) %>
+  <%- include("components/task-dialog", { projects, statuses }) %>
+  <%- include("components/status-dialog") %>
 </body>
 </html>

@@ -2,8 +2,8 @@
 // Entreprises placées sur la carte, et celles dont l'adresse est absente ou introuvable.
 const located = companies.filter(function (company) { return company.lat !== null })
 const unlocated = companies.filter(function (company) { return company.lat === null })
-const points = located.map(function ({ id, name, sectors, address, lat, lng, contacts }) {
-  return { id, name, sectors, address, lat, lng, contacts: contacts.map(function (contact) { return contact.name }) }
+const points = located.map(function ({ id, name, status, sectors, address, lat, lng, contacts }) {
+  return { id, name, status, sectors, address, lat, lng, contacts: contacts.map(function (contact) { return contact.name }) }
 })
 %>
 <!DOCTYPE html>

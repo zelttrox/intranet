@@ -1,0 +1,7 @@
+<%
+/*
+  Pastille d'un statut, dans la couleur choisie pour lui (rien si aucun statut).
+      include("components/status-pill", { status })   // status = { name, color } ou null
+*/
+%>
+<% if (status) { %><span class="status-pill" style="--status: <%= status.color %>"><span class="status-dot" aria-hidden="true"></span><span class="status-name"><%= status.name %></span></span><% } %>

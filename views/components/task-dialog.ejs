@@ -1,8 +1,9 @@
 <%
 /*
-  Fenêtre d'une tâche : titre, projet, jalons (sous-tâches) et progression.
+  Fenêtre d'une tâche : titre, statut, projet, jalons (sous-tâches) et progression.
   Les modifications sont enregistrées tout de suite (routes JSON de routes/tasks.js).
-      include("components/task-dialog", { projects })
+      include("components/task-dialog", { projects, statuses })
+  statuses : statuts des tâches proposés ("Edit statuses…" a besoin de components/status-dialog dans la page).
 */
 %>
 <dialog class="modal task-dialog" id="task-dialog" aria-labelledby="task-title">
@@ -14,6 +15,32 @@
           <path d="M18 6L6 18M6 6l12 12"/>
         </svg>
       </button>
+    </div>
+
+    <%# Statut : même menu que components/status-picker, mais enregistré par static/tasks.js. %>
+    <div class="header-tags task-status-row">
+      <details class="status-picker" id="task-status">
+        <summary class="status-pill is-empty" title="Change the status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-name">No status</span>
+          <svg class="status-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </summary>
+        <div class="status-menu">
+          <% statuses.forEach(function (status) { %>
+            <button type="button" class="status-option" data-status-id="<%= status.id %>">
+              <span class="status-dot" style="--status: <%= status.color %>" aria-hidden="true"></span>
+              <%= status.name %>
+            </button>
+          <% }) %>
+          <button type="button" class="status-option" data-status-id="">
+            <span class="status-dot is-none" aria-hidden="true"></span>
+            No status
+          </button>
+          <button type="button" class="status-option status-manage" data-status-scope="task">Edit statuses…</button>
+        </div>
+      </details>
     </div>
 
     <label class="field">
@@ -64,3 +91,4 @@
   </div>
 </dialog>
 <script type="module" src="/tasks.js"></script>
+<script type="module" src="/statuses.js"></script>

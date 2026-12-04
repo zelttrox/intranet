@@ -13,7 +13,10 @@
         <p class="page-sub">Personal and work projects.</p>
       </header>
 
-      <%- include("components/filter-tabs", { base: "/projects", filter, counts }) %>
+      <div class="tasks-toolbar">
+        <%- include("components/filter-tabs", { base: "/projects", filter, counts }) %>
+        <%- include("components/statuses-button", { scope: "project" }) %>
+      </div>
 
       <% if (filter === "archived" && projects.length === 0) { %>
         <section class="empty">
@@ -26,7 +29,10 @@
             <a class="project-card" href="/projects/<%= project.slug %>">
               <div class="project-card-head">
                 <%- include("components/project-logo", { project, size: "md" }) %>
-                <h2 class="project-card-name"><%= project.name %></h2>
+                <div class="project-card-title">
+                  <h2 class="project-card-name"><%= project.name %></h2>
+                  <%- include("components/status-pill", { status: project.status }) %>
+                </div>
               </div>
               <p class="project-card-desc"><%= project.description || "No description." %></p>
               <div class="project-card-meta">
@@ -57,7 +63,8 @@
     </main>
   </div>
 
-  <%- include("components/project-form", { project: null }) %>
+  <%- include("components/project-form", { project: null, links: [], statuses }) %>
+  <%- include("components/status-dialog") %>
   <script>
     document.getElementById("project-add-open")?.addEventListener("click", openProjectDialog)
   </script>

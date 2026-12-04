@@ -1,0 +1,36 @@
+<%
+/*
+  Fenêtre de gestion des statuts d'une liste (projets, tâches ou entreprises) : nom, couleur, ordre, suppression.
+  Une fois par page ; un clic sur un élément [data-status-scope="project"] l'ouvre (voir static/statuses.js).
+      include("components/status-dialog")
+  Les modifications sont enregistrées tout de suite (routes JSON de routes/statuses.js).
+*/
+%>
+<dialog class="modal status-dialog" id="status-dialog" aria-labelledby="status-dialog-title">
+  <div class="modal-form">
+    <div class="task-dialog-head">
+      <h2 class="modal-title" id="status-dialog-title">Statuses</h2>
+      <button type="button" class="icon-btn" id="status-close-x" aria-label="Close" title="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <p class="status-dialog-hint">Click a colour to change it. Deleting a status removes it from the items that have it.</p>
+
+    <ul class="status-rows" id="status-rows" role="list"></ul>
+    <p class="status-dialog-empty" id="status-empty" hidden>No statuses yet. Add the first one below.</p>
+
+    <form class="status-add" id="status-add">
+      <input class="color-input" type="color" id="status-add-color" value="#9a8cff" aria-label="Colour of the new status">
+      <label class="visually-hidden" for="status-add-name">New status</label>
+      <input class="field-input" id="status-add-name" type="text" maxlength="40" required placeholder="New status…" autocomplete="off">
+      <button type="submit" class="btn btn-ghost">Add</button>
+    </form>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary" id="status-done">Done</button>
+    </div>
+  </div>
+</dialog>
+<script type="module" src="/statuses.js"></script>

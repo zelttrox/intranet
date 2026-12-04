@@ -5,8 +5,13 @@ import {
   SECTORS,
   getCompanies, getCompany, addCompany, updateCompany, deleteCompany, findCompanyByName, importCompanies,
   getContacts, getContact, addContact, updateContact, deleteContact,
+  getCompanyUpdates, addCompanyUpdate, deleteCompanyUpdate,
+  getStatuses, setItemStatus,
 } from '../database.js'
+import { readStatusId } from './statuses.js'
 import { toCsv, parseCsv, decode } from '../src/csv.js'
+import { isHttpUrl } from '../src/urls.js'
+import { uploadUpdateImages, readUpdate, saveImages, deleteImages, withDates } from '../src/updates.js'
 
 const router = express.Router()
 
@@ -15,7 +20,7 @@ const router = express.Router()
     /alternance           Companies : tableau des entreprises (ajout d'une ligne en bas, façon tableur)
     /alternance/contacts  Contacts  : tous les contacts avec leur entreprise
     /alternance/map       Map       : toutes les entreprises sur une carte
-  + la fiche d'une entreprise : /alternance/companies/12
+  + la fiche d'une entreprise : /alternance/companies/12, avec son statut et son fil de suivi (façon ticket GLPI)
 
   Les adresses sont transformées en coordonnées (géocodage) par le service de l'IGN
   (ex-API Adresse, adresses françaises), et par OpenStreetMap (Nominatim) en secours.
@@ -103,15 +108,6 @@ function text(value, maxLength) {
   return result.length <= maxLength ? result : null
 }
 
-function isHttpUrl(value) {
-  try {
-    const url = new URL(value)
-    return url.protocol === "http:" || url.protocol === "https:"
-  } catch {
-    return false
-  }
-}
-
 // Cases à cocher "sectors" : absentes, une valeur ou plusieurs. Garde seulement les secteurs connus.
 function readSectors(value) {
   const values = Array.isArray(value) ? value : value === undefined ? [] : [value]
@@ -119,13 +115,16 @@ function readSectors(value) {
 }
 
 // Champs d'une entreprise (sans les coordonnées). null si invalide.
+// Statut absent du formulaire (page ouverte avant son ajout) : undefined.
 function readCompanyForm(body) {
   const name = text(body.name, 120)
   const address = text(body.address, 300)
   const website = text(body.website, 500)
   const notes = text(body.notes, 5000)
+  const statusId = body.status_id === undefined ? undefined : readStatusId("company", body.status_id)
   if (!name || address === null || website === null || notes === null || (website && !isHttpUrl(website))) return null
-  return { name, sectors: readSectors(body.sectors), address, website, notes }
+  if (statusId === false) return null
+  return { name, sectors: readSectors(body.sectors), address, website, notes, statusId }
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -154,7 +153,7 @@ function backTo(value, fallback) {
   return typeof value === "string" && /^\/alternance(\/[\w/-]*)?$/.test(value) ? value : fallback
 }
 
-const INVALID_COMPANY = "Invalid company: check the name (120 characters max) and the website (http/https)."
+const INVALID_COMPANY = "Invalid company: check the name (120 characters max), the status and the website (http/https)."
 const INVALID_CONTACT = "Invalid contact: check the name, the email and the phone number."
 
 /* ===== Pages ===== */
@@ -168,6 +167,7 @@ function pageData(tab) {
     companies,
     contacts,
     sectors: SECTORS,
+    statuses: getStatuses("company"),
     counts: {
       companies: companies.length,
       contacts: contacts.length,
@@ -196,7 +196,8 @@ router.get("/", function (request, response) {
 
 /* ===== Export / import du tableau (CSV, ouvrable dans Excel) ===== */
 
-const EXPORT_HEADER = ["Company", "Sector", "Location", "Contact"]
+// Status en dernière colonne : les fichiers sans en-tête, lus dans l'ordre des colonnes, restent valables.
+const EXPORT_HEADER = ["Company", "Sector", "Location", "Contact", "Status"]
 
 router.get("/export", function (request, response) {
   const rows = getCompanies().map(function (company) {
@@ -205,6 +206,7 @@ router.get("/export", function (request, response) {
       company.sectors.join(", "),
       company.address,
       company.contacts.map(function (contact) { return contact.name }).join(", "),
+      company.status ? company.status.name : "",
     ]
   })
   const date = new Date().toISOString().slice(0, 10)
@@ -219,6 +221,7 @@ const IMPORT_COLUMNS = {
   sectors: ["sector", "sectors", "secteur", "secteurs"],
   address: ["location", "emplacement", "address", "adresse", "lieu"],
   contacts: ["contact", "contacts"],
+  status: ["status", "statut", "etat", "state"],
 }
 const MAX_IMPORT_ROWS = 1000
 
@@ -227,7 +230,8 @@ function normalize(text) {
 }
 
 // Lignes du CSV -> { entries, skipped }, ou null si le fichier est inutilisable.
-// Sans en-tête reconnu, les colonnes sont lues dans l'ordre du tableau : Company, Sector, Location, Contact.
+// Sans en-tête reconnu, les colonnes sont lues dans l'ordre de l'export : Company, Sector, Location, Contact, Status.
+// Statut : celui de la liste qui porte ce nom (sans tenir compte des majuscules), sinon on garde l'existant.
 function readImport(rows) {
   if (rows.length === 0) return null
   const header = rows[0].map(normalize)
@@ -236,11 +240,12 @@ function readImport(rows) {
     index[key] = header.findIndex(function (cell) { return names.includes(cell) })
   })
   const hasHeader = index.name !== -1
-  if (!hasHeader) Object.assign(index, { name: 0, sectors: 1, address: 2, contacts: 3 })
+  if (!hasHeader) Object.assign(index, { name: 0, sectors: 1, address: 2, contacts: 3, status: 4 })
 
   const data = hasHeader ? rows.slice(1) : rows
   if (data.length > MAX_IMPORT_ROWS) return null
 
+  const statuses = new Map(getStatuses("company").map(function (status) { return [normalize(status.name), status.id] }))
   let skipped = 0
   const entries = []
   data.forEach(function (row) {
@@ -253,6 +258,7 @@ function readImport(rows) {
       name,
       sectors: cell("sectors") ? SECTORS.filter(function (sector) { return sectorWords.includes(sector.toLowerCase()) }) : null,
       address: cell("address") ? cell("address").slice(0, 300) : null,
+      statusId: statuses.get(normalize(cell("status"))) ?? null,
       contacts: cell("contacts").split(/[,;\n]/)
         .map(function (contact) { return contact.trim().slice(0, 120) })
         .filter(Boolean),
@@ -305,7 +311,7 @@ router.post("/companies", async function (request, response) {
   if (!fields || contactName === null) return response.status(400).send(INVALID_COMPANY)
 
   const location = await locate(request.body, fields.address, null)
-  addCompany({ ...fields, ...location }, contactName)
+  addCompany({ ...fields, ...location, statusId: fields.statusId ?? null }, contactName)
   response.redirect("/alternance#new")
 })
 
@@ -316,7 +322,19 @@ function loadCompany(request, response, next) {
 }
 
 router.get("/companies/:id", loadCompany, function (request, response) {
-  response.render("company", { ...pageData("companies"), company: request.company })
+  response.render("company", {
+    ...pageData("companies"),
+    company: request.company,
+    updates: withDates(getCompanyUpdates(request.company.id)),
+  })
+})
+
+// Depuis la fiche (back absent) ou le tableau Companies (back = "/alternance").
+router.post("/companies/:id/status", loadCompany, function (request, response) {
+  const statusId = readStatusId("company", request.body.status_id)
+  if (statusId === false) return response.status(400).send("Invalid status.")
+  setItemStatus("company", request.company.id, statusId)
+  response.redirect(backTo(request.body.back, `/alternance/companies/${request.company.id}`))
 })
 
 router.post("/companies/:id", loadCompany, async function (request, response) {
@@ -324,13 +342,32 @@ router.post("/companies/:id", loadCompany, async function (request, response) {
   if (!fields) return response.status(400).send(INVALID_COMPANY)
 
   const location = await locate(request.body, fields.address, request.company)
-  updateCompany(request.company.id, { ...fields, ...location })
+  const statusId = fields.statusId === undefined ? request.company.status_id : fields.statusId
+  updateCompany(request.company.id, { ...fields, ...location, statusId })
   response.redirect(`/alternance/companies/${request.company.id}`)
 })
 
 router.post("/companies/:id/delete", loadCompany, function (request, response) {
-  deleteCompany(request.company.id)
+  deleteImages(deleteCompany(request.company.id) || [])
   response.redirect("/alternance")
+})
+
+/* ===== Fil de suivi d'une entreprise ===== */
+
+router.post("/companies/:id/updates", loadCompany, uploadUpdateImages, function (request, response) {
+  const update = readUpdate(request)
+  if (update.error) return response.status(400).send(update.error)
+
+  addCompanyUpdate(request.company.id, update.message, saveImages(update.images))
+  response.redirect(`/alternance/companies/${request.company.id}#latest`)
+})
+
+router.post("/companies/:id/updates/:updateId/delete", loadCompany, function (request, response) {
+  const images = deleteCompanyUpdate(request.company.id, Number(request.params.updateId))
+  if (!images) return response.status(404).send("Update not found.")
+
+  deleteImages(images)
+  response.redirect(`/alternance/companies/${request.company.id}#latest`)
 })
 
 /* ===== Contacts ===== */

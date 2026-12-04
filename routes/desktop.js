@@ -2,6 +2,7 @@ import express from 'express'
 import { readdirSync } from 'node:fs'
 
 import { getDesktopLinks, addDesktopLink, updateDesktopLink, deleteDesktopLink, getStats } from '../database.js'
+import { isHttpUrl } from '../src/urls.js'
 
 const router = express.Router()
 
@@ -14,15 +15,6 @@ function getLogos() {
   return readdirSync("static/images/logos")
     .filter(function (file) { return file.endsWith(".svg") })
     .sort()
-}
-
-function isHttpUrl(value) {
-  try {
-    const url = new URL(value)
-    return url.protocol === "http:" || url.protocol === "https:"
-  } catch {
-    return false
-  }
 }
 
 const relativeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" })

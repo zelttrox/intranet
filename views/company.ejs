@@ -1,7 +1,7 @@
 <%
 const back = `/alternance/companies/${company.id}`
 const points = company.lat === null ? [] : [{
-  id: company.id, name: company.name, sectors: company.sectors, address: company.address,
+  id: company.id, name: company.name, status: company.status, sectors: company.sectors, address: company.address,
   lat: company.lat, lng: company.lng, contacts: company.contacts.map(function (contact) { return contact.name }),
 }]
 %>
@@ -25,7 +25,12 @@ const points = company.lat === null ? [] : [{
       <header class="project-header">
         <div class="project-header-text">
           <h1 class="page-title"><%= company.name %></h1>
-          <%- include("components/sector-chips", { sectors: company.sectors }) %>
+          <div class="header-tags">
+            <%- include("components/status-picker", {
+              status: company.status, statuses, scope: "company", action: `/alternance/companies/${company.id}/status`,
+            }) %>
+            <%- include("components/sector-chips", { sectors: company.sectors }) %>
+          </div>
         </div>
         <div class="project-actions">
           <form method="post" action="/alternance/companies/<%= company.id %>/delete" class="project-archive-form" id="company-delete-form">
@@ -55,6 +60,8 @@ const points = company.lat === null ? [] : [{
       </header>
 
       <div class="company-body">
+        <%- include("components/chat", { updates, action: `/alternance/companies/${company.id}/updates` }) %>
+
         <div class="company-side">
           <section class="task-panel" aria-labelledby="details-title">
             <h2 class="chat-title" id="details-title">Details</h2>
@@ -82,7 +89,7 @@ const points = company.lat === null ? [] : [{
               </div>
               <div>
                 <dt>Notes</dt>
-                <dd class="company-notes"><% if (company.notes) { %><%= company.notes %><% } else { %><span class="sheet-muted">No notes yet. Use Edit to add the role, the stack, the next steps…</span><% } %></dd>
+                <dd class="company-notes"><% if (company.notes) { %><%= company.notes %><% } else { %><span class="sheet-muted">No notes yet. Use Edit to add the role, the stack…</span><% } %></dd>
               </div>
             </dl>
           </section>
@@ -121,19 +128,19 @@ const points = company.lat === null ? [] : [{
               </button>
             </form>
           </section>
-        </div>
 
-        <section class="task-panel company-map-panel" aria-labelledby="map-title">
-          <h2 class="chat-title" id="map-title">Map</h2>
-          <% if (points.length) { %>
-            <div class="company-map company-map-md" data-points="map-data" data-single role="region" aria-label="Location of <%= company.name %>"></div>
-            <script type="application/json" id="map-data"><%- JSON.stringify(points).replace(/</g, "\\u003c") %></script>
-          <% } else { %>
-            <p class="task-panel-empty">
-              <%= company.address ? "This address could not be found on the map." : "Add an address to see the company on the map." %>
-            </p>
-          <% } %>
-        </section>
+          <section class="task-panel company-map-panel" aria-labelledby="map-title">
+            <h2 class="chat-title" id="map-title">Map</h2>
+            <% if (points.length) { %>
+              <div class="company-map company-map-sm" data-points="map-data" data-single role="region" aria-label="Location of <%= company.name %>"></div>
+              <script type="application/json" id="map-data"><%- JSON.stringify(points).replace(/</g, "\\u003c") %></script>
+            <% } else { %>
+              <p class="task-panel-empty">
+                <%= company.address ? "This address could not be found on the map." : "Add an address to see the company on the map." %>
+              </p>
+            <% } %>
+          </section>
+        </div>
       </div>
     </main>
   </div>
@@ -145,6 +152,16 @@ const points = company.lat === null ? [] : [{
       <label class="field">
         <span class="field-label">Name</span>
         <input class="field-input" type="text" name="name" required maxlength="120" autocomplete="off" value="<%= company.name %>">
+      </label>
+
+      <label class="field">
+        <span class="field-label">Status</span>
+        <select class="field-input" name="status_id">
+          <option value="">No status</option>
+          <% statuses.forEach(function (status) { %>
+            <option value="<%= status.id %>"<%= company.status_id === status.id ? " selected" : "" %>><%= status.name %></option>
+          <% }) %>
+        </select>
       </label>
 
       <div class="field">
@@ -164,7 +181,7 @@ const points = company.lat === null ? [] : [{
 
       <label class="field">
         <span class="field-label">Notes <span class="field-optional">(optional)</span></span>
-        <textarea class="field-input" name="notes" rows="5" maxlength="5000" placeholder="Role, tech stack, application status, next steps…"><%= company.notes %></textarea>
+        <textarea class="field-input" name="notes" rows="5" maxlength="5000" placeholder="Role, tech stack, next steps…"><%= company.notes %></textarea>
       </label>
 
       <div class="modal-actions">
@@ -175,6 +192,7 @@ const points = company.lat === null ? [] : [{
   </dialog>
 
   <%- include("components/contact-dialog", { contacts, companies, back }) %>
+  <%- include("components/status-dialog") %>
 
   <% if (points.length) { %>
     <script src="/vendor/leaflet/leaflet.js"></script>
@@ -190,7 +208,9 @@ const points = company.lat === null ? [] : [{
     companyDialog.addEventListener("click", function (event) { if (event.target === companyDialog) companyDialog.close() })
 
     document.getElementById("company-delete-form").addEventListener("submit", function (event) {
-      if (!confirm("Delete this company? Its contacts are kept, without a company.")) event.preventDefault()
+      const message = "Delete this company? Its updates and their pictures will be deleted too. " +
+                      "Its contacts are kept, without a company."
+      if (!confirm(message)) event.preventDefault()
     })
   </script>
 </body>

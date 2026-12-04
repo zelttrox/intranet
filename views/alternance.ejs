@@ -23,6 +23,7 @@
             <tr>
               <th scope="col" class="sheet-num"><span class="visually-hidden">Row</span></th>
               <th scope="col">Company</th>
+              <th scope="col">Status</th>
               <th scope="col">Sector</th>
               <th scope="col">Location</th>
               <th scope="col">Contact</th>
@@ -30,12 +31,18 @@
           </thead>
           <tbody>
             <% if (companies.length === 0) { %>
-              <tr><td class="sheet-empty" colspan="5">No companies yet. Add the first one in the row below.</td></tr>
+              <tr><td class="sheet-empty" colspan="6">No companies yet. Add the first one in the row below.</td></tr>
             <% } %>
             <% companies.forEach(function (company, index) { %>
               <tr>
                 <td class="sheet-num"><%= index + 1 %></td>
                 <td><a class="sheet-link" href="/alternance/companies/<%= company.id %>"><%= company.name %></a></td>
+                <td>
+                  <%- include("components/status-picker", {
+                    status: company.status, statuses, scope: "company",
+                    action: `/alternance/companies/${company.id}/status`, back: "/alternance",
+                  }) %>
+                </td>
                 <td><%- include("components/sector-chips", { sectors: company.sectors }) %></td>
                 <td>
                   <% if (company.address) { %>
@@ -68,6 +75,15 @@
                 <input class="field-input sheet-input" id="company-add-name" type="text" name="name" form="company-add"
                        required maxlength="120" placeholder="New company…" autocomplete="off">
               </td>
+              <td>
+                <label class="visually-hidden" for="company-add-status">Status</label>
+                <select class="field-input sheet-input sheet-select" id="company-add-status" name="status_id" form="company-add">
+                  <option value="">No status</option>
+                  <% statuses.forEach(function (status) { %>
+                    <option value="<%= status.id %>"><%= status.name %></option>
+                  <% }) %>
+                </select>
+              </td>
               <td><%- include("components/sector-picker", { sectors, selected: [], form: "company-add" }) %></td>
               <td>
                 <label class="visually-hidden" for="company-add-address">Location</label>
@@ -85,11 +101,12 @@
           </tfoot>
         </table>
       </div>
-      <p class="sheet-hint">Click a company to open its page, or a contact to fill in their email and phone.</p>
+      <p class="sheet-hint">Click a company to open its page and follow its updates, a status to change it, or a contact to fill in their email and phone.</p>
     </main>
   </div>
 
   <%- include("components/contact-dialog", { contacts, companies, back: "/alternance" }) %>
+  <%- include("components/status-dialog") %>
 
   <script>
     // Après un import : le message reste affiché, mais pas dans l'adresse (pas de nouveau message en rechargeant).

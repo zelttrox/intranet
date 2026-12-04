@@ -4,7 +4,9 @@ import {
   getProjects, getProjectById,
   getTasks, getTask, addTask, updateTask, setTaskCompleted, deleteTask,
   addSubtask, setSubtaskDone, deleteSubtask,
+  getStatuses, setItemStatus,
 } from '../database.js'
+import { readStatusId } from './statuses.js'
 
 const router = express.Router()
 
@@ -56,11 +58,13 @@ router.get("/", function (request, response) {
       projects: projects
         .filter(function (project) { return used.has(project.id) })
         .map(function ({ id, name, slug }) { return { id, name, slug } }),
-      tasks: tasks.map(function ({ id, title, project_id, archived }) { return { id, title, project_id, archived } }),
+      tasks: tasks.map(function ({ id, title, project_id, archived, status }) {
+        return { id, title, project_id, archived, color: status ? status.color : null }
+      }),
     }
   }
 
-  response.render("tasks", { tasks, filter, view, counts, projects, graph })
+  response.render("tasks", { tasks, filter, view, counts, projects, graph, statuses: getStatuses("task") })
 })
 
 // Formulaire classique (page Tasks ou panneau d'un projet) : on revient là où on était
@@ -81,13 +85,17 @@ router.post("/", function (request, response) {
 
 router.get("/:id", loadTask, sendTask)
 
+// Modifications partielles (seuls les champs envoyés changent) : title, project_id, status_id, completed.
 router.post("/:id", loadTask, function (request, response, next) {
   const title = request.body.title === undefined ? request.task.title : readTitle(request.body.title, 120)
   const projectId = request.body.project_id === undefined ? request.task.project_id : readProjectId(request.body.project_id)
+  const statusId = request.body.status_id === undefined ? request.task.status_id : readStatusId("task", request.body.status_id)
   if (!title || projectId === false) {
     return response.status(400).send("Invalid task: the title must be 1 to 120 characters.")
   }
+  if (statusId === false) return response.status(400).send("Invalid status.")
   updateTask(request.task.id, title, projectId)
+  if (statusId !== request.task.status_id) setItemStatus("task", request.task.id, statusId)
   // Tâche simple (sans jalons) : cochée = faite.
   if (typeof request.body.completed === "boolean") setTaskCompleted(request.task.id, request.body.completed)
   next()

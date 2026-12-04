@@ -3,7 +3,8 @@
   En-tête de la page Alternance avec ses onglets.
       include("components/alternance-header", { tab: "companies", counts })
   tab = "companies" | "contacts" | "map" ; counts = { companies, contacts, map }
-  Sur l'onglet Companies : boutons Import / Export CSV à droite des onglets.
+  Sur l'onglet Companies : boutons Statuses et Import / Export CSV à droite des onglets
+  (Statuses a besoin de components/status-dialog dans la page).
 */
 const tabs = [
   { id: "companies", label: "Companies", href: "/alternance" },
@@ -29,9 +30,10 @@ const tabs = [
 <% if (tab === "companies") { %>
   <%# Import / export du tableau en CSV (routes/alternance.js) %>
   <div class="sheet-actions">
+    <%- include("statuses-button", { scope: "company" }) %>
     <form method="post" action="/alternance/import" enctype="multipart/form-data" id="import-form">
       <label class="btn btn-ghost" id="import-button"
-             title="CSV file with the columns Company, Sector, Location, Contact. Companies already in the table (same name) are updated.">
+             title="CSV file with the columns Company, Sector, Location, Contact, Status. Companies already in the table (same name) are updated.">
         <input type="file" name="file" id="import-file" accept=".csv,text/csv">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>

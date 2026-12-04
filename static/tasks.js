@@ -1,7 +1,8 @@
 /*
   Fenêtre d'une tâche (views/components/task-dialog.ejs).
   - Un clic sur un élément [data-task-id] ouvre la tâche.
-  - Une adresse finissant par #task-12 ouvre la tâche 12 (après sa création).
+  - Une adresse finissant par #task-12 ouvre la tâche 12 (après sa création). Tant que la fenêtre est ouverte,
+    l'adresse garde #task-12 : recharger la page (après avoir modifié les statuts...) la rouvre.
   - Un évènement "task:open" ({ detail: { id } }) l'ouvre aussi (Graph view).
   - Une tâche est archivée quand tous ses jalons sont faits : c'est le serveur qui le calcule.
   - Chaque modification est envoyée tout de suite au serveur, qui renvoie la tâche à jour ;
@@ -11,6 +12,8 @@
 const dialog = document.getElementById("task-dialog")
 const titleInput = document.getElementById("task-title")
 const projectSelect = document.getElementById("task-project")
+const statusPicker = document.getElementById("task-status")
+const statusSummary = statusPicker.querySelector("summary")
 const completeLabel = document.getElementById("task-complete")
 const completeInput = document.getElementById("task-complete-input")
 const progressSection = document.getElementById("task-progress")
@@ -67,6 +70,7 @@ function show(updated) {
 
   if (document.activeElement !== titleInput) titleInput.value = task.title
   projectSelect.value = task.project_id ?? ""
+  showStatus(task.status)
   progressText.textContent = task.archived ? `${label} · Archived` : label
   progressFill.style.width = `${percent}%`
 
@@ -81,7 +85,22 @@ function show(updated) {
   updateCards()
 }
 
-// Message du fil d'un projet posté comme preuve que la tâche est faite (voir views/project.ejs).
+// Pastille du statut (fenêtre ou carte) : couleur et nom, ou "No status".
+function paintStatus(pill, status, emptyLabel) {
+  if (status) pill.style.setProperty("--status", status.color)
+  else pill.style.removeProperty("--status")
+  pill.querySelector(".status-name").textContent = status ? status.name : emptyLabel
+}
+
+function showStatus(status) {
+  statusSummary.classList.toggle("is-empty", !status)
+  paintStatus(statusSummary, status, "No status")
+  statusPicker.querySelectorAll("[data-status-id]").forEach(function (option) {
+    option.classList.toggle("is-current", option.dataset.statusId === String(status ? status.id : ""))
+  })
+}
+
+// Message du fil d'un projet posté comme preuve que la tâche est faite (voir components/chat.ejs).
 function showProof(proof) {
   proofLink.hidden = !proof
   if (!proof) return
@@ -129,6 +148,9 @@ function updateCards() {
     card.classList.toggle("is-simple", task.total === 0)
     card.querySelector(".progress-fill").style.width = `${percent}%`
     card.querySelector(".task-item-count").textContent = label
+    const pill = card.querySelector(".task-item-status")
+    pill.hidden = !task.status
+    paintStatus(pill, task.status, "")
   })
 }
 
@@ -136,10 +158,12 @@ async function open(id) {
   try {
     show(await request(`/tasks/${id}`))
   } catch (error) {
+    if (location.hash === `#task-${id}`) history.replaceState(null, "", location.pathname + location.search)
     return alert(error.message || "Task not found.")
   }
   reloadOnClose = false
   openedArchived = task.archived
+  history.replaceState(null, "", `${location.pathname}${location.search}#task-${task.id}`)
   dialog.showModal()
   if (task.subtasks.length === 0) milestoneInput.focus()
 }
@@ -163,6 +187,13 @@ titleInput.addEventListener("change", function () {
 
 completeInput.addEventListener("change", function () {
   save("", { completed: completeInput.checked })
+})
+
+statusPicker.addEventListener("click", function (event) {
+  const option = event.target.closest("[data-status-id]")
+  if (!option) return
+  statusPicker.open = false
+  if (option.dataset.statusId !== String(task.status ? task.status.id : "")) save("", { status_id: option.dataset.statusId })
 })
 
 projectSelect.addEventListener("change", async function () {
@@ -190,12 +221,11 @@ document.getElementById("task-close").addEventListener("click", function () { di
 document.getElementById("task-close-x").addEventListener("click", function () { dialog.close() })
 dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close() })
 dialog.addEventListener("close", function () {
+  statusPicker.open = false
+  history.replaceState(null, "", location.pathname + location.search)
   if (reloadOnClose || task.archived !== openedArchived) location.reload()
 })
 
 // Ouverture directe : /tasks#task-12
 const match = location.hash.match(/^#task-(\d+)$/)
-if (match) {
-  history.replaceState(null, "", location.pathname + location.search)
-  open(match[1])
-}
+if (match) open(match[1])

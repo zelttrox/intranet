@@ -1,11 +1,14 @@
 <%
 /*
   Fenêtre modale de création / modification d'un projet (une seule par page).
-      include("components/project-form", { project: null })   // nouveau projet
-      include("components/project-form", { project })         // modification
+      include("components/project-form", { project: null, links: [], statuses })   // nouveau projet
+      include("components/project-form", { project, links, statuses })            // modification
+  statuses : statuts des projets proposés.
+  links : liens du projet [{ id, label, url }], une ligne chacun (champs link_id / link_label / link_url).
   La page ouvre la fenêtre avec : openProjectDialog()
 */
 const editing = !!project
+const linkData = links.map(function ({ id, label, url }) { return { id, label, url } })
 %>
 <dialog class="modal" id="project-dialog" aria-labelledby="project-dialog-title">
   <form class="modal-form" method="post" action="<%= editing ? `/projects/${project.slug}/edit` : "/projects" %>" enctype="multipart/form-data">
@@ -35,15 +38,31 @@ const editing = !!project
     </div>
 
     <label class="field">
+      <span class="field-label">Status</span>
+      <select class="field-input" name="status_id">
+        <option value="">No status</option>
+        <% statuses.forEach(function (status) { %>
+          <option value="<%= status.id %>"<%= editing && project.status_id === status.id ? " selected" : "" %>><%= status.name %></option>
+        <% }) %>
+      </select>
+    </label>
+
+    <label class="field">
       <span class="field-label">Description <span class="field-optional">(optional)</span></span>
       <textarea class="field-input" name="description" rows="3" maxlength="2000" placeholder="What is this project about?"><%= editing ? project.description : "" %></textarea>
     </label>
 
-    <label class="field">
-      <span class="field-label">Link <span class="field-optional">(optional)</span></span>
-      <input class="field-input" type="url" name="link" pattern="https?://.+" placeholder="https://github.com/me/my-project" autocomplete="off"
-             value="<%= editing ? project.link : "" %>">
-    </label>
+    <fieldset class="field">
+      <legend class="field-label">Links <span class="field-optional">(optional · the site's icon is shown next to its name)</span></legend>
+      <input type="hidden" name="links" value="1">
+      <ul class="link-rows" id="link-rows" role="list"></ul>
+      <button type="button" class="btn btn-ghost link-add" id="link-add">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        Add a link
+      </button>
+    </fieldset>
 
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" id="project-cancel">Cancel</button>
@@ -51,6 +70,20 @@ const editing = !!project
     </div>
   </form>
 </dialog>
+
+<template id="link-row-template">
+  <li class="link-row">
+    <input type="hidden" name="link_id">
+    <input class="field-input" type="text" name="link_label" maxlength="60" placeholder="Name, e.g. GitHub" autocomplete="off" aria-label="Link name">
+    <input class="field-input" type="url" name="link_url" maxlength="2000" pattern="https?://.+" placeholder="https://github.com/me/my-project" autocomplete="off" aria-label="Link address">
+    <button type="button" class="icon-btn link-row-remove" aria-label="Remove this link" title="Remove">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M18 6L6 18M6 6l12 12"/>
+      </svg>
+    </button>
+  </li>
+</template>
+<script type="application/json" id="project-links-data"><%- JSON.stringify(linkData).replace(/</g, "\\u003c") %></script>
 
 <script>
   const projectDialog = document.getElementById("project-dialog")
@@ -106,11 +139,52 @@ const editing = !!project
     })
   }
 
+  // Liens : une ligne par lien (nom facultatif + adresse), ajoutées ou retirées à volonté.
+  const linkRows = document.getElementById("link-rows")
+  const linkTemplate = document.getElementById("link-row-template")
+  const linkAdd = document.getElementById("link-add")
+  const initialLinks = JSON.parse(document.getElementById("project-links-data").textContent)
+  const MAX_LINKS = 20
+
+  function addLinkRow(link) {
+    const row = linkTemplate.content.firstElementChild.cloneNode(true)
+    const id = row.querySelector('[name="link_id"]')
+    const label = row.querySelector('[name="link_label"]')
+    const url = row.querySelector('[name="link_url"]')
+    id.value = link ? link.id : ""
+    label.value = link ? link.label : ""
+    url.value = link ? link.url : ""
+
+    // Un nom sans adresse ne peut pas être enregistré : l'adresse devient obligatoire.
+    function requireUrl() { url.required = label.value.trim() !== "" }
+    label.addEventListener("input", requireUrl)
+    requireUrl()
+
+    row.querySelector(".link-row-remove").addEventListener("click", function () {
+      row.remove()
+      updateLinkAdd()
+      linkAdd.focus()
+    })
+    linkRows.append(row)
+    updateLinkAdd()
+    return row
+  }
+
+  function updateLinkAdd() {
+    linkAdd.hidden = linkRows.children.length >= MAX_LINKS
+  }
+
+  linkAdd.addEventListener("click", function () {
+    addLinkRow(null).querySelector('[name="link_label"]').focus()
+  })
+
   // Remet le formulaire dans son état initial (valeurs du projet) puis ouvre la fenêtre.
   function openProjectDialog() {
     projectForm.reset()
     if (removeInput) removeInput.value = ""
     showPreview()
+    linkRows.replaceChildren()
+    initialLinks.forEach(addLinkRow)
     projectDialog.showModal()
   }
 

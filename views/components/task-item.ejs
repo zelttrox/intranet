@@ -1,6 +1,6 @@
 <%
 /*
-  Carte d'une tâche avec sa barre de progression (jalons faits / total).
+  Carte d'une tâche avec son statut et sa barre de progression (jalons faits / total).
   Sans jalons (tâche simple), pas de barre : la carte est juste cochée une fois faite.
   Un clic ouvre la fenêtre de la tâche (voir components/task-dialog et static/tasks.js).
       include("components/task-item", { task, showProject: true })
@@ -17,9 +17,15 @@ const simple = task.total === 0
       </svg>
       <span class="task-item-title"><%= task.title %></span>
     </span>
-    <% if (showProject) { %>
-      <span class="task-item-project"><%= task.project_name || "No project" %></span>
-    <% } %>
+    <span class="task-item-tags">
+      <% if (showProject) { %>
+        <span class="task-item-project"><%= task.project_name || "No project" %></span>
+      <% } %>
+      <%# Toujours présente (cachée sans statut) : static/tasks.js la met à jour. %>
+      <span class="status-pill task-item-status"<% if (task.status) { %> style="--status: <%= task.status.color %>"<% } else { %> hidden<% } %>>
+        <span class="status-dot" aria-hidden="true"></span><span class="status-name"><%= task.status ? task.status.name : "" %></span>
+      </span>
+    </span>
     <span class="progress" aria-hidden="true"><span class="progress-fill" style="width: <%= percent %>%"></span></span>
     <span class="task-item-count"><%= simple ? "" : `${task.done}/${task.total} milestones · ${percent}%` %></span>
   </button>

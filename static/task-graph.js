@@ -1,7 +1,7 @@
 /*
   Graph view de la page Tasks (views/tasks.ejs, ?view=graph), à la manière d'Obsidian.
   - Un projet = un gros point ; ses tâches = des petits points reliés à lui, qui tournent autour.
-  - Les tâches sans projet flottent librement.
+  - Les tâches sans projet flottent librement. Une tâche en cours a la couleur de son statut.
   - Les points bougent un peu au hasard. Au survol, un point s'arrête et affiche son nom.
   - Clic sur une tâche : ouvre sa fenêtre (static/tasks.js). Clic sur un projet : sa page.
   - Glisser un point le déplace.
@@ -50,7 +50,7 @@ data.projects.forEach(function (project) {
 data.tasks.forEach(function (task) {
   const project = projectNodes.get(task.project_id)
   const node = {
-    kind: "task", id: task.id, label: task.title, project, done: task.archived,
+    kind: "task", id: task.id, label: task.title, project, done: task.archived, color: task.color,
     radius: TASK_RADIUS,
     // Sens de rotation autour du projet, différent d'une tâche à l'autre.
     spin: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6),
@@ -178,7 +178,8 @@ function draw() {
       gradient.addColorStop(1, COLORS.to)
       context.fillStyle = gradient
     } else {
-      context.fillStyle = node.done ? COLORS.inkSoft : COLORS.accent
+      // Couleur de son statut, s'il en a un.
+      context.fillStyle = node.done ? COLORS.inkSoft : node.color || COLORS.accent
     }
     context.fill()
     if (node === focus) {
