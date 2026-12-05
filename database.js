@@ -733,6 +733,50 @@ export function deleteCompanyUpdate(companyId, updateId) {
   return row ? JSON.parse(row.images) : null
 }
 
+/* ===== Connexion (mot de passe et sessions) ===== */
+
+/*
+  Un seul mot de passe (une seule ligne, id = 1), choisi à la première connexion.
+  Seule son empreinte est gardée (scrypt + sel, voir src/auth.js), jamais le mot de passe.
+  Sessions : on garde l'empreinte SHA-256 du jeton du cookie, pas le jeton lui-même.
+  Mot de passe oublié : supprimer la ligne (sqlite3 data/intranet.db "DELETE FROM auth") puis le choisir à nouveau.
+*/
+db.exec(`
+  CREATE TABLE IF NOT EXISTS auth (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    password_hash TEXT NOT NULL,
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL
+  );
+`)
+
+export function getPasswordHash() {
+  return db.prepare("SELECT password_hash FROM auth WHERE id = 1").get()?.password_hash ?? null
+}
+
+// Première connexion : n'enregistre le mot de passe que s'il n'y en a pas encore. Renvoie true si c'est fait.
+export function setInitialPasswordHash(hash) {
+  return db.prepare("INSERT OR IGNORE INTO auth (id, password_hash) VALUES (1, ?)").run(hash).changes > 0
+}
+
+export function addSession(tokenHash, days) {
+  db.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')").run()
+  db.prepare("INSERT INTO sessions (token_hash, expires_at) VALUES (?, datetime('now', ?))").run(tokenHash, `+${days} days`)
+}
+
+export function isValidSession(tokenHash) {
+  return !!db.prepare("SELECT 1 FROM sessions WHERE token_hash = ? AND expires_at > datetime('now')").get(tokenHash)
+}
+
+export function deleteSession(tokenHash) {
+  db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash)
+}
+
 /* ===== Statistiques (page Desktop) ===== */
 
 export function getStats() {

@@ -1,0 +1,55 @@
+<%
+/*
+  Page de connexion (routes/auth.js).
+  setup = true : aucun mot de passe enregistré, on le choisit (avec confirmation).
+  next  : page où revenir une fois connecté. error : message à afficher (ou null).
+*/
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <%- include("components/head", { title: setup ? "Choose a password" : "Log in" }) %>
+</head>
+<body class="login-page">
+  <main class="login">
+    <div class="login-brand">
+      <img src="/favicon.svg" alt="" width="40" height="40">
+      <div>
+        <div class="brand-text">Intranet</div>
+        <div class="brand-sub">Personal space</div>
+      </div>
+    </div>
+
+    <form class="login-card" method="post" action="/login">
+      <h1 class="modal-title"><%= setup ? "Choose your password" : "Welcome back" %></h1>
+      <p class="login-sub">
+        <%= setup
+          ? "First visit: choose the password that will protect the intranet. It is stored encrypted, never in plain text."
+          : "Enter your password to open the intranet." %>
+      </p>
+
+      <% if (error) { %>
+        <p class="notice is-error" role="alert"><%= error %></p>
+      <% } %>
+
+      <input type="hidden" name="next" value="<%= next %>">
+      <input type="text" name="username" value="intranet" autocomplete="username" hidden>
+
+      <label class="field">
+        <span class="field-label"><%= setup ? "New password" : "Password" %></span>
+        <input class="field-input" type="password" name="password" required autofocus
+               minlength="<%= setup ? 8 : 1 %>" maxlength="200"
+               autocomplete="<%= setup ? "new-password" : "current-password" %>">
+      </label>
+      <% if (setup) { %>
+        <label class="field">
+          <span class="field-label">Confirm the password <span class="field-optional">(8 characters min.)</span></span>
+          <input class="field-input" type="password" name="confirm" required minlength="8" maxlength="200" autocomplete="new-password">
+        </label>
+      <% } %>
+
+      <button type="submit" class="btn btn-primary login-submit"><%= setup ? "Save and log in" : "Log in" %></button>
+    </form>
+  </main>
+</body>
+</html>
