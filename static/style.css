@@ -527,11 +527,13 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
 .project-header {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: 20px;
   max-width: 900px;
   margin-bottom: 32px;
 }
-.project-header-text { flex: 1; min-width: 0; }
+/* 260px mini : en dessous, les actions passent à la ligne au lieu d'écraser le titre */
+.project-header-text { flex: 1 1 260px; min-width: 0; }
 .project-header .page-title { overflow-wrap: anywhere; }
 .project-desc { margin: 12px 0 0; color: var(--ink-soft); white-space: pre-wrap; max-width: 70ch; }
 .project-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
@@ -1432,7 +1434,10 @@ textarea.field-input { resize: vertical; min-height: 44px; line-height: 1.5; }
 @media (max-width: 600px) {
   .projects { grid-template-columns: 1fr; }
   .stats { grid-template-columns: 1fr; }
-  .project-header { flex-wrap: wrap; }
+  /* Logo + titre sur la première ligne, actions en dessous sur toute la largeur */
+  .project-header { flex-wrap: wrap; gap: 16px; }
+  .project-header-text { flex-basis: calc(100% - 88px); }
+  .project-actions { flex-basis: 100%; }
   .chat-compose-row { flex-wrap: wrap; }
   .chat-input { flex-basis: calc(100% - 46px); }
   .chat-send { margin-left: auto; }
